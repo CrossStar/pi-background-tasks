@@ -26,6 +26,7 @@ export interface PersistentRemoteLogs {
 }
 /** These methods operate on a captured remote route; no local command fallback. */
 export interface PersistentRemoteExecution {
+  schedule?(request: import('../persistent/client.ts').ScheduleRequest): Promise<import('../persistent/client.ts').ScheduleResult>;
   start(request: PersistentRemoteStart): Promise<import('../persistent/client.ts').TaskRecord>;
   get(id: string, ownerSession?: string): Promise<import('../persistent/client.ts').TaskRecord>;
   list(cwd: string, ownerSession?: string): Promise<import('../persistent/client.ts').TaskList>;

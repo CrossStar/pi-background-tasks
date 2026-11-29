@@ -13,10 +13,10 @@ This authored section defines the boundary: documentation facts are extracted fr
 
 <!-- pi-docs:begin name="docs-freshness-gate" generator="scripts/docs/generate.mjs" -->
 - Canonical package version: `2.8.0`
-- Governed markdown docs: 41
-- Public surfaces extracted: 19
-- Governed production sources: 30
-- Tool contracts extracted: 5
+- Governed markdown docs: 42
+- Public surfaces extracted: 22
+- Governed production sources: 33
+- Tool contracts extracted: 6
 - Schema IDs extracted: 7
 - Environment variable references extracted: 27
 - Behavioral attestation receipts not passing: 8

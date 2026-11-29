@@ -54,13 +54,19 @@ async function run(request) {
     if (!request || typeof request !== 'object' || Array.isArray(request) ||
         !request.params || typeof request.params !== 'object' || Array.isArray(request.params)) throw Error('Expected {method,params} request');
     const p = { ...request.params, op: request.method };
-    if (!['ensure', 'start', 'get', 'list', 'cancel', 'logs', 'mirrorLogs'].includes(p.op)) throw Error('Unknown operation');
+    if (!['ensure', 'start', 'get', 'list', 'cancel', 'logs', 'mirrorLogs', 'schedule'].includes(p.op)) throw Error('Unknown operation');
     if (p.ownerSession !== undefined && (typeof p.ownerSession !== 'string' || !p.ownerSession.length)) throw Error('Invalid ownerSession');
     if (p.op === 'ensure') return ensure(p.ownerSession);
-    if (p.op !== 'list') id(p.id);
+    if (p.op !== 'list' && p.op !== 'schedule') id(p.id);
     if (p.cwd !== undefined && (typeof p.cwd !== 'string' || !path.isAbsolute(p.cwd))) throw Error('cwd must be absolute');
     if (p.op !== 'start') await ensure(p.ownerSession);
     const call = (method, params) => rpc(endpoint('daemon'), method, params);
+    if (p.op === 'schedule') {
+        const capabilities = await ensure(p.ownerSession);
+        if (capabilities.schedules !== 1) throw Error('Daemon lacks scheduler support');
+        if (p.action === 'create') p.launch = {...p.launch, cwd:p.cwd ?? p.launch?.cwd, name:p.name ?? p.launch?.name, command:p.command ?? p.launch?.command, shell:'/bin/bash', args:['-c', p.command ?? p.launch?.command], timeoutSeconds:p.timeoutSeconds ?? p.launch?.timeoutSeconds ?? 0, maxOutputBytes:p.maxOutputBytes ?? p.launch?.maxOutputBytes ?? 20971520};
+        return call('schedule', p);
+    }
     if (p.op === 'start') {
         if (typeof p.cwd !== 'string' || typeof p.command !== 'string' || typeof p.name !== 'string') throw Error('Invalid start request');
         for (const key of ['description', 'ownerSession']) if (p[key] !== undefined && typeof p[key] !== 'string') throw Error('Invalid ' + key);

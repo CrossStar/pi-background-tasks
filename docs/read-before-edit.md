@@ -34,9 +34,12 @@ Every production file under `src/**` and `extensions/**` has exactly one primary
 | `src/core/windows-taskkill.ts` | [subsystems/background-task-runtime](./subsystems/background-task-runtime.md) |
 | `src/extension.ts` | [subsystems/host-ui-and-telemetry](./subsystems/host-ui-and-telemetry.md) |
 | `src/persistent/client.ts` | [subsystems/persistent-runtime](./subsystems/persistent-runtime.md) |
+| `src/persistent/cron.d.mts` | [subsystems/persistent-runtime](./subsystems/persistent-runtime.md) |
+| `src/persistent/cron.mjs` | [subsystems/persistent-runtime](./subsystems/persistent-runtime.md) |
 | `src/persistent/daemon.mjs` | [subsystems/persistent-runtime](./subsystems/persistent-runtime.md) |
 | `src/persistent/log-sources.mjs` | [subsystems/persistent-runtime](./subsystems/persistent-runtime.md) |
 | `src/persistent/remote-bridge.mjs` | [subsystems/persistent-runtime](./subsystems/persistent-runtime.md) |
+| `src/persistent/scheduler.mjs` | [subsystems/persistent-runtime](./subsystems/persistent-runtime.md) |
 | `src/persistent/shared.d.mts` | [subsystems/persistent-runtime](./subsystems/persistent-runtime.md) |
 | `src/persistent/shared.mjs` | [subsystems/persistent-runtime](./subsystems/persistent-runtime.md) |
 | `src/persistent/slurm-watch.mjs` | [subsystems/persistent-runtime](./subsystems/persistent-runtime.md) |
@@ -57,6 +60,8 @@ Every production file under `src/**` and `extensions/**` has exactly one primary
 - `command:jobs`
 - `command:kill`
 - `command:logs`
+- `command:schedule`
+- `command:schedules`
 - `command:tasks`
 - `eventbus:background-task-v1`
 - `renderer:background-task-notification`
@@ -66,4 +71,5 @@ Every production file under `src/**` and `extensions/**` has exactly one primary
 - `tool:bg_logs`
 - `tool:bg_run`
 - `tool:bg_run_pi_attested`
+- `tool:bg_schedule`
 - `tool:bg_status`

@@ -38,7 +38,8 @@ const docsModel = loadDocsModel();
 const docsRoot = new URL('../../docs/', import.meta.url);
 const markdownFiles = readdirSync(docsRoot, { recursive: true }).filter((file) => file.endsWith('.md'));
 assert.equal(docsModel.docs.length, markdownFiles.length, 'every docs Markdown file is governed');
-assert.equal(codeFacts.public_surface_ids.length, 19, 'retained public surfaces are extracted');
+assert.equal(codeFacts.public_surface_ids.length, 22, 'retained public surfaces are extracted');
+for (const id of ['tool:bg_schedule', 'command:schedule', 'command:schedules']) assert.ok(codeFacts.public_surface_ids.includes(id), `missing scheduler surface ${id}`);
 assert.ok(codeFacts.public_surface_ids.includes('command:bg_forget'));
 
 assert.ok(codeFacts.public_surface_ids.includes('eventbus:background-task-v1'));

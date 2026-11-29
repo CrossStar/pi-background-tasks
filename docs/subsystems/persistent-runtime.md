@@ -5,9 +5,18 @@ mode: authored
 review_policy: behavioral
 stability: evolving
 covers_surfaces: []
-covers_sources: [src/persistent/client.ts, src/persistent/daemon.mjs, src/persistent/log-sources.mjs, src/persistent/remote-bridge.mjs, src/persistent/shared.d.mts, src/persistent/shared.mjs, src/persistent/slurm-watch.mjs, src/persistent/supervisor.mjs, src/persistent/windows-tree.mjs]
+covers_sources: [src/persistent/client.ts, src/persistent/cron.d.mts, src/persistent/cron.mjs, src/persistent/daemon.mjs, src/persistent/log-sources.mjs, src/persistent/remote-bridge.mjs, src/persistent/scheduler.mjs, src/persistent/shared.d.mts, src/persistent/shared.mjs, src/persistent/slurm-watch.mjs, src/persistent/supervisor.mjs, src/persistent/windows-tree.mjs]
 ---
 # Persistent local runtime
+
+## Daemon scheduler foundation
+
+The daemon advertises `schedules: 1` and accepts `schedule` RPC operations create, list, get, pause, resume, delete, and run_now. Requests require exact ownerSession isolation. Definitions and bounded 20-run histories live under `schedules/<id>/`; task admissions retain ordinary logs and include scheduleId/runIndex. Five-field numeric cron and IANA timezones use cron.mjs. DST folds fire twice; nonexistent local times in DST gaps are skipped. The next-time search is bounded to 400 years. Overlap is skipped; elapsed triggers coalesce to one run. Five consecutive observed failures pause a schedule. There are at most 32 undeleted definitions per cwd. Delete is a tombstone and never stops or removes a running task.
+
+Claim publication precedes admission. Missing record files are treated as absent admissions; other reconciliation errors are isolated per schedule and exposed as bounded list diagnostics. Recovery never replays a claim, including a crash before admission or an ambiguous start response. Claims without any admission become abandoned without replay; existing admission directories remain protected against overlap pending operator investigation. Task retention removes only verified terminal admissions belonging to the schedule when their summaries age out of the 20-run history; running or unreadable admissions are protected. Schedule execution inherits the daemon environment at execution time. Caller environments are discarded and never persisted. Definitions do contain command arguments, which should not contain secrets.
+
+The daemon survives Pi exit. Machine reboot or daemon crash requires an external service manager or later client connection to restart it. This is not a cluster quota manager. Scheduled task records carry a failure-only notification policy; successful completion is suppressed by the registry and failures do not trigger automatic turns. The extension discovers runs every five seconds and exposes bg_schedule, /schedule, /schedules, and scheduleId log lookup.
+
 
 ## Log sources and Slurm attachments
 
@@ -19,7 +28,7 @@ covers_sources: [src/persistent/client.ts, src/persistent/daemon.mjs, src/persis
 
 Protocol 2 retains `~/.pi/background-tasks` and `~/.pi/background-tasks-remote`. Linux ensure replaces an authenticated protocol-1 daemon only after /proc confirms current user, daemon.mjs entrypoint and the same service root. An exclusive per-root lock serializes takeover, and PID/start-token/process-birth rechecks precede SIGTERM. Endpoint release is bounded; no escalation is used. Unidentifiable daemons, unsupported platforms and stale locks require explicit operator recovery. Socket binding arbitrates new daemons.
 
-New records have `recordVersion: 2`. Parsed object records without an own recordVersion are legacy: skip them before owner selection, dedupe, restoration or source expansion. Unknown versions fail explicitly. Direct get returns null for legacy admissions; list omits them without diagnostics. Legacy records stay untouched; exclusive directory creation prevents reuse. Old supervisors keep running, but their legacy tasks remain invisible with no notifications. Sydney still installs immutable seven-file bundles by digest.
+New records have `recordVersion: 2`. Parsed object records without an own recordVersion are legacy: skip them before owner selection, dedupe, restoration or source expansion. Unknown versions fail explicitly. Direct get returns null for legacy admissions; list omits them without diagnostics. Legacy records stay untouched; exclusive directory creation prevents reuse. Old supervisors keep running, but their legacy tasks remain invisible with no notifications. Sydney still installs immutable runtime bundles by digest.
 
 
 ## Review hardening

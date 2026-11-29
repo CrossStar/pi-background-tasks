@@ -13,7 +13,7 @@
       "state": "pass"
     },
     {
-      "authored_body_sha256": "sha256:6b3a52745ffd9ba84bbb665af4b1fc8499ab5c7737625a1a07ff6c16c23596ab",
+      "authored_body_sha256": "sha256:2094a70a0a927082c516dea6f7e50b2c609374925b19d5f7f624184f7ac54111",
       "covers_sources": [
         "src/core/execution-backend.ts"
       ],
@@ -23,7 +23,7 @@
       "state": "missing"
     },
     {
-      "authored_body_sha256": "sha256:d542e2476381c3549f0427228fcce5a3b8ab3aeadac239250004768056bfa964",
+      "authored_body_sha256": "sha256:742753c92f76ba5e7dea3acac8ce7ffd0b6bbe8b89bfc1c3b1ef28fec9d5a569",
       "covers_sources": [
         "src/core/persistent-runtime.ts",
         "src/core/remote-persistent.ts"
@@ -100,12 +100,15 @@
       "state": "stale-authored-prose"
     },
     {
-      "authored_body_sha256": "sha256:a4642d488874921f8b2e6f712cb007393f1c375b99980388874e149777b2c1cf",
+      "authored_body_sha256": "sha256:6a19284e22e53dd306f023ab10c529285594c7bd4036fa58def6219dcc4b7d75",
       "covers_sources": [
         "src/persistent/client.ts",
+        "src/persistent/cron.d.mts",
+        "src/persistent/cron.mjs",
         "src/persistent/daemon.mjs",
         "src/persistent/log-sources.mjs",
         "src/persistent/remote-bridge.mjs",
+        "src/persistent/scheduler.mjs",
         "src/persistent/shared.d.mts",
         "src/persistent/shared.mjs",
         "src/persistent/slurm-watch.mjs",
@@ -493,9 +496,12 @@
       "audience": "maintainer",
       "covers_sources": [
         "src/persistent/client.ts",
+        "src/persistent/cron.d.mts",
+        "src/persistent/cron.mjs",
         "src/persistent/daemon.mjs",
         "src/persistent/log-sources.mjs",
         "src/persistent/remote-bridge.mjs",
+        "src/persistent/scheduler.mjs",
         "src/persistent/shared.d.mts",
         "src/persistent/shared.mjs",
         "src/persistent/slurm-watch.mjs",
@@ -551,6 +557,19 @@
       "rel": "docs/tools/bg_run_pi_attested.md",
       "review_policy": "contract",
       "stability": "stable"
+    },
+    "tools/bg_schedule": {
+      "audience": "agent",
+      "covers_sources": [],
+      "covers_surfaces": [
+        "command:schedule",
+        "command:schedules",
+        "tool:bg_schedule"
+      ],
+      "mode": "authored",
+      "rel": "docs/tools/bg_schedule.md",
+      "review_policy": "behavioral",
+      "stability": "evolving"
     },
     "tools/bg_status": {
       "audience": "agent",
@@ -674,6 +693,12 @@
       "rel": "docs/tools/bg_run_pi_attested.md"
     },
     {
+      "doc_id": "tools/bg_schedule",
+      "generator": "scripts/docs/generate.mjs",
+      "name": "tool-contract-bg_schedule",
+      "rel": "docs/tools/bg_schedule.md"
+    },
+    {
       "doc_id": "tools/bg_status",
       "generator": "scripts/docs/generate.mjs",
       "name": "tool-contract-bg_status",
@@ -719,6 +744,8 @@
     "command:jobs",
     "command:kill",
     "command:logs",
+    "command:schedule",
+    "command:schedules",
     "command:tasks",
     "eventbus:background-task-v1",
     "renderer:background-task-notification",
@@ -728,6 +755,7 @@
     "tool:bg_logs",
     "tool:bg_run",
     "tool:bg_run_pi_attested",
+    "tool:bg_schedule",
     "tool:bg_status"
   ],
   "public_surfaces": {
@@ -737,35 +765,35 @@
         "id": "command:bg",
         "kind": "command",
         "name": "bg",
-        "source": "src/extension.ts:621"
+        "source": "src/extension.ts:667"
       },
       {
         "description": "Forget one persistent remote task monitor by exact ID without stopping the task",
         "id": "command:bg_forget",
         "kind": "command",
         "name": "bg_forget",
-        "source": "src/extension.ts:663"
+        "source": "src/extension.ts:709"
       },
       {
         "description": "Clear finished background task footer notices",
         "id": "command:bg-clear",
         "kind": "command",
         "name": "bg-clear",
-        "source": "src/extension.ts:681"
+        "source": "src/extension.ts:727"
       },
       {
         "description": "Open the background task manager UI",
         "id": "command:bg-tasks",
         "kind": "command",
         "name": "bg-tasks",
-        "source": "src/extension.ts:655"
+        "source": "src/extension.ts:701"
       },
       {
         "description": "Show how to update pi-background-tasks to the latest published version",
         "id": "command:bg-update",
         "kind": "command",
         "name": "bg-update",
-        "source": "src/extension.ts:689"
+        "source": "src/extension.ts:735"
       },
       {
         "description": "Show or set Claude cache retention for this session (short, long, default)",
@@ -779,28 +807,42 @@
         "id": "command:jobs",
         "kind": "command",
         "name": "jobs",
-        "source": "src/extension.ts:727"
+        "source": "src/extension.ts:773"
       },
       {
         "description": "Stop a running background task: /kill <id>",
         "id": "command:kill",
         "kind": "command",
         "name": "kill",
-        "source": "src/extension.ts:771"
+        "source": "src/extension.ts:817"
       },
       {
         "description": "Show bounded output from a background task: /logs <id> [maxBytes]",
         "id": "command:logs",
         "kind": "command",
         "name": "logs",
-        "source": "src/extension.ts:740"
+        "source": "src/extension.ts:786"
+      },
+      {
+        "description": "Manage schedules: /schedule <JSON bg_schedule arguments>",
+        "id": "command:schedule",
+        "kind": "command",
+        "name": "schedule",
+        "source": "src/extension.ts:665"
+      },
+      {
+        "description": "List durable schedules in this session",
+        "id": "command:schedules",
+        "kind": "command",
+        "name": "schedules",
+        "source": "src/extension.ts:664"
       },
       {
         "description": "Open the Claude-like background task manager UI",
         "id": "command:tasks",
         "kind": "command",
         "name": "tasks",
-        "source": "src/extension.ts:647"
+        "source": "src/extension.ts:693"
       }
     ],
     "eventbus": [
@@ -828,7 +870,7 @@
         "id": "renderer:background-task-notification",
         "kind": "renderer",
         "name": "background-task-notification",
-        "source": "src/extension.ts:481"
+        "source": "src/extension.ts:504"
       }
     ],
     "shortcut": [
@@ -837,14 +879,14 @@
         "id": "shortcut:ctrl+alt+c",
         "kind": "shortcut",
         "name": "ctrl+alt+c",
-        "source": "src/extension.ts:719"
+        "source": "src/extension.ts:765"
       },
       {
         "description": "Open focused background task footer dock",
         "id": "shortcut:shift+down",
         "kind": "shortcut",
         "name": "shift+down",
-        "source": "src/extension.ts:712"
+        "source": "src/extension.ts:758"
       }
     ],
     "tool": [
@@ -870,7 +912,7 @@
           ],
           "type": "object"
         },
-        "source": "src/extension.ts:1049"
+        "source": "src/extension.ts:1110"
       },
       {
         "description": "Read bounded output from a background task for deliberate inspection; this is not a waiting primitive. Output is capped at 50.0KB for model safety and points to the full output file when truncated.",
@@ -890,6 +932,10 @@
               "description": "Maximum bytes to return, capped at 50.0KB. Default: 50.0KB.",
               "type": "number"
             },
+            "scheduleId": {
+              "description": "Schedule ID; resolves latest run. Use bg_schedule get for event history.",
+              "type": "string"
+            },
             "source": {
               "description": "Registered source id; defaults to digest when present, otherwise primary output.",
               "type": "string"
@@ -903,12 +949,10 @@
               "type": "string"
             }
           },
-          "required": [
-            "taskId"
-          ],
+          "required": [],
           "type": "object"
         },
-        "source": "src/extension.ts:1003"
+        "source": "src/extension.ts:1049"
       },
       {
         "description": "Start a named long-running shell command or attach a read-only Slurm monitor in the background and return immediately with a task ID and output path. By default, completed, failed, or killed terminal state is delivered automatically as <background-task-notification> and starts a follow-up agent turn; do not sleep or poll merely to wait. Output is written to .pi/tasks and model-visible logs are bounded to 50.0KB.",
@@ -1011,7 +1055,7 @@
           "required": [],
           "type": "object"
         },
-        "source": "src/extension.ts:804"
+        "source": "src/extension.ts:850"
       },
       {
         "description": "Opt-in evidence-oriented direct Pi spawn. Launches exactly one `pi --mode json` child, records raw Pi events/stderr, hashes prompt/report/output, observes OAuth through ModelRegistry, and emits a strict attestation sidecar only after successful completion.",
@@ -1072,7 +1116,55 @@
           ],
           "type": "object"
         },
-        "source": "src/extension.ts:907"
+        "source": "src/extension.ts:953"
+      },
+      {
+        "description": "Manage durable ordinary shell schedules. Five-field cron; UTC default; skip overlap; failure-only notifications without automatic turns. No agents.",
+        "id": "tool:bg_schedule",
+        "kind": "tool",
+        "label": "Background Schedules",
+        "name": "bg_schedule",
+        "promptGuidelines": [],
+        "schema": {
+          "properties": {
+            "action": {
+              "enum": [
+                "create",
+                "list",
+                "get",
+                "pause",
+                "resume",
+                "delete",
+                "run_now"
+              ],
+              "type": "string"
+            },
+            "command": {
+              "type": "string"
+            },
+            "cron": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "scheduleId": {
+              "type": "string"
+            },
+            "timeoutSeconds": {
+              "minimum": 0,
+              "type": "number"
+            },
+            "timezone": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "action"
+          ],
+          "type": "object"
+        },
+        "source": "src/extension.ts:661"
       },
       {
         "description": "Inspect one background task or list all running/recent background tasks. This is a point-in-time inspection tool, not a waiting primitive.",
@@ -1096,7 +1188,7 @@
           "required": [],
           "type": "object"
         },
-        "source": "src/extension.ts:972"
+        "source": "src/extension.ts:1018"
       }
     ],
     "workflow": []
@@ -1160,6 +1252,12 @@
     "src/persistent/client.ts": [
       "subsystems/persistent-runtime"
     ],
+    "src/persistent/cron.d.mts": [
+      "subsystems/persistent-runtime"
+    ],
+    "src/persistent/cron.mjs": [
+      "subsystems/persistent-runtime"
+    ],
     "src/persistent/daemon.mjs": [
       "subsystems/persistent-runtime"
     ],
@@ -1167,6 +1265,9 @@
       "subsystems/persistent-runtime"
     ],
     "src/persistent/remote-bridge.mjs": [
+      "subsystems/persistent-runtime"
+    ],
+    "src/persistent/scheduler.mjs": [
       "subsystems/persistent-runtime"
     ],
     "src/persistent/shared.d.mts": [
@@ -1222,6 +1323,12 @@
     "command:logs": [
       "commands/logs"
     ],
+    "command:schedule": [
+      "tools/bg_schedule"
+    ],
+    "command:schedules": [
+      "tools/bg_schedule"
+    ],
     "command:tasks": [
       "commands/task-manager"
     ],
@@ -1248,6 +1355,9 @@
     ],
     "tool:bg_run_pi_attested": [
       "tools/bg_run_pi_attested"
+    ],
+    "tool:bg_schedule": [
+      "tools/bg_schedule"
     ],
     "tool:bg_status": [
       "tools/bg_status"

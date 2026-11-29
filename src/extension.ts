@@ -190,9 +190,15 @@ const BgStatusParams = Type.Object({
   ),
 });
 
+const scheduleParams = Type.Object({
+  action: Type.String({enum:['create','list','get','pause','resume','delete','run_now']}),
+  scheduleId: Type.Optional(Type.String()), cron: Type.Optional(Type.String()), timezone: Type.Optional(Type.String()),
+  command: Type.Optional(Type.String()), name: Type.Optional(Type.String()), timeoutSeconds: Type.Optional(Type.Number({minimum:0})),
+});
 const BgLogsParams = Type.Object({
   source: Type.Optional(Type.String({description: 'Registered source id; defaults to digest when present, otherwise primary output.'})),
-  taskId: Type.String({ description: 'Task ID or unambiguous prefix' }),
+  scheduleId: Type.Optional(Type.String({description:'Schedule ID; resolves latest run. Use bg_schedule get for event history.'})),
+  taskId: Type.Optional(Type.String({ description: 'Task ID or unambiguous prefix' })),
   maxBytes: Type.Optional(
     Type.Number({
       description: `Maximum bytes to return, capped at ${formatSize(MAX_LOG_BYTES)}. Default: ${formatSize(DEFAULT_LOG_BYTES)}.`,
@@ -586,8 +592,17 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
     });
     updateUi(ctx);
     if (statusInterval) clearInterval(statusInterval);
+    let discovering = false;
+    let discoveryAt = 0;
     statusInterval = setInterval(() => {
       updateUi();
+      if (!discovering && currentCtx && Date.now() - discoveryAt >= 5000) {
+        discovering = true; discoveryAt = Date.now();
+        const context = backgroundTaskContext(currentCtx);
+        void Promise.all([registry.restoreDurableTasks(context), registry.restoreRemoteTasks(context)])
+          .catch(error => console.error('Scheduled task discovery failed:', String(error)))
+          .finally(() => { discovering = false; });
+      }
     }, STATUS_INTERVAL_MS);
     // One-shot, non-blocking: never awaited on the session-start path or the status tick.
     void scheduleUpdateCheck();
@@ -636,6 +651,18 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
       eventService = undefined;
     }
   });
+
+  const schedule = async (params: {action:string; scheduleId?:string; cron?:string; timezone?:string; command?:string; name?:string; timeoutSeconds?:number}, ctx: ExtensionContext) => {
+    if ('isAgent' in params && params.isAgent === true) throw new Error('Schedules support ordinary shell only');
+    const request = {action:params.action, scheduleId:params.scheduleId, cron:params.cron, timezone:params.timezone,
+      ...(params.action === 'create' ? {launch:{cwd:ctx.cwd, name:params.name ?? 'Scheduled command', command:params.command ?? '', shell:process.env['SHELL'] ?? '/bin/sh', args:['-c',params.command ?? ''], timeoutSeconds:params.timeoutSeconds ?? 0,maxOutputBytes:20971520}} : {})};
+    return registry.schedule(backgroundTaskContext(ctx), request as Parameters<typeof registry.schedule>[1]);
+  };
+  pi.registerTool({name:'bg_schedule',label:'Background Schedules',description:'Manage durable ordinary shell schedules. Five-field cron; UTC default; skip overlap; failure-only notifications without automatic turns. No agents.',parameters:scheduleParams,
+    async execute(_id, params, _signal, _update, ctx) { const result = await schedule(params,ctx); return {content:textContent(JSON.stringify(result,null,2)),details:result}; }
+  });
+  pi.registerCommand('schedules',{description:'List durable schedules in this session',handler:async (_args,ctx)=>{try {ctx.ui.notify(JSON.stringify(await schedule({action:'list'},ctx),null,2),'info');} catch(e){ctx.ui.notify(String(e),'error');}}});
+  pi.registerCommand('schedule',{description:'Manage schedules: /schedule <JSON bg_schedule arguments>',handler:async (args,ctx)=>{try {ctx.ui.notify(JSON.stringify(await schedule(JSON.parse(args),ctx),null,2),'info');} catch(e){ctx.ui.notify(String(e),'error');}}});
 
   pi.registerCommand('bg', {
     description:
@@ -1019,7 +1046,7 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
     renderResult: renderPlainResult,
   });
 
-  pi.registerTool<typeof BgLogsParams, BgLogsDetails>({
+  pi.registerTool<typeof BgLogsParams, BgLogsDetails | {scheduleId:string; events:true}>({
     name: 'bg_logs',
     label: 'Background Logs',
     description: `Read bounded output from a background task for deliberate inspection; this is not a waiting primitive. Output is capped at ${formatSize(MAX_LOG_BYTES)} for model safety and points to the full output file when truncated.`,
@@ -1030,8 +1057,22 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
       'Use bg_status first only when a deliberate inspection requires the current task state; do not reconfirm a terminal notification.',
     ],
     parameters: BgLogsParams,
-    async execute(_toolCallId, params) {
-      const task = registry.resolveTask(params.taskId);
+    async execute(_toolCallId, params, _signal, _update, ctx) {
+      let taskId = params.taskId;
+      if (params.scheduleId) {
+        const record = await registry.schedule(backgroundTaskContext(ctx),{action:'get',scheduleId:params.scheduleId});
+        if (!('runs' in record)) throw new Error('Invalid schedule response');
+        if (params.source === 'events') {
+          const text = JSON.stringify(record.events,null,2);
+          const max = normalizeMaxBytes(params.maxBytes);
+          const data = Buffer.from(text);
+          return {content:textContent(data.subarray(Math.max(0,data.length-max)).toString()), details:{scheduleId:params.scheduleId, events:true as const}};
+        }
+        taskId = taskId ?? record.runs.at(-1)?.id;
+        await registry.restoreDurableTasks(backgroundTaskContext(ctx));
+        await registry.restoreRemoteTasks(backgroundTaskContext(ctx));
+      }
+      const task = registry.resolveTask(taskId ?? '');
       const logs = await registry.getTaskLogs(
         task,
         normalizeMaxBytes(params.maxBytes),
@@ -1045,13 +1086,14 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
     },
     renderCall(args, theme) {
       return new Text(
-        `${theme.fg('toolTitle', theme.bold('bg_logs '))}${theme.fg('accent', args.taskId)}`,
+        `${theme.fg('toolTitle', theme.bold('bg_logs '))}${theme.fg('accent', args.taskId ?? args.scheduleId ?? '')}`,
         0,
         0,
       );
     },
     renderResult(result, { expanded }, theme) {
       const details = result.details;
+      if ('events' in details) return new Text(`Schedule events: ${details.scheduleId}\n${result.content.map(item => item.type === 'text' ? item.text : '').join('\n')}`,0,0);
       let text = `${theme.fg('accent', taskDisplayName(details.task))} ${theme.fg('dim', `(${details.task.id})`)} ${theme.fg('muted', details.tail ? 'tail' : 'head')} ${formatSize(details.bytesRead)}`;
       if (details.truncated) text += theme.fg('warning', ' (truncated)');
       text += `\n${theme.fg('dim', `Full output: ${details.path}`)}`;

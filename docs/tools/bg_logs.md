@@ -13,16 +13,17 @@ covers_sources: []
 
 <!-- pi-docs:begin name="tool-contract-bg_logs" generator="scripts/docs/generate.mjs" -->
 - Label: **Background Logs**
-- Source: `src/extension.ts:1003`
+- Source: `src/extension.ts:1049`
 - Description: Read bounded output from a background task for deliberate inspection; this is not a waiting primitive. Output is capped at 50.0KB for model safety and points to the full output file when truncated.
 - Root schema: `object`
 
 | Field | Required | Type | Description | Constraints |
 | --- | --- | --- | --- | --- |
 | `maxBytes` | no | `number` | Maximum bytes to return, capped at 50.0KB. Default: 50.0KB. |  |
+| `scheduleId` | no | `string` | Schedule ID; resolves latest run. Use bg_schedule get for event history. |  |
 | `source` | no | `string` | Registered source id; defaults to digest when present, otherwise primary output. |  |
 | `tail` | no | `boolean` | Read the tail of the log when true, head when false. Default: true. |  |
-| `taskId` | yes | `string` | Task ID or unambiguous prefix |  |
+| `taskId` | no | `string` | Task ID or unambiguous prefix |  |
 
 <details>
 <summary>Normalized TypeBox contract</summary>
@@ -34,6 +35,10 @@ covers_sources: []
     "maxBytes": {
       "description": "Maximum bytes to return, capped at 50.0KB. Default: 50.0KB.",
       "type": "number"
+    },
+    "scheduleId": {
+      "description": "Schedule ID; resolves latest run. Use bg_schedule get for event history.",
+      "type": "string"
     },
     "source": {
       "description": "Registered source id; defaults to digest when present, otherwise primary output.",
@@ -48,9 +53,7 @@ covers_sources: []
       "type": "string"
     }
   },
-  "required": [
-    "taskId"
-  ],
+  "required": [],
   "type": "object"
 }
 ```

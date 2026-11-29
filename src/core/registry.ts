@@ -972,6 +972,16 @@ export class BackgroundTaskRegistry {
 
   private readonly remoteRestores = new Map<string, Promise<void>>();
 
+  async schedule(ctx: BackgroundTaskContext, request: Omit<durable.ScheduleRequest, 'ownerSession'>): Promise<durable.ScheduleResult> {
+    const ownerSession = this.bindSession(ctx);
+    const provider = this.resolveExecution?.();
+    if (provider) {
+      if (!provider.persistent?.schedule) throw new Error('Remote provider does not support scheduling; no local fallback');
+      return provider.persistent.schedule({...request, ownerSession, ...(provider.cwd ? {cwd:provider.cwd} : {}), ...(request.launch ? {launch:{...request.launch,cwd:provider.cwd ?? request.launch.cwd}} : {})});
+    }
+    return durable.createClient().schedule({...request, ownerSession, cwd:ctx.cwd});
+  }
+
   async restoreRemoteTasks(ctx: BackgroundTaskContext): Promise<void> {
     const provider = this.resolveExecution?.();
     const key = JSON.stringify([provider?.id, provider?.cwd, ctx.cwd, this.durablePollGeneration]);
@@ -1037,7 +1047,9 @@ export class BackgroundTaskRegistry {
   async restoreDurableTasks(ctx: BackgroundTaskContext): Promise<void> {
     const owner = this.bindSession(ctx);
     if (!this.durableEnabled) return;
+    const generation = this.durablePollGeneration;
     const records = await this.durableClient.list(ctx.cwd, owner);
+    if (generation !== this.durablePollGeneration || this.shuttingDown) return;
     for (const diagnostic of records.diagnostics ?? []) {
       this.logger.error(`Persistent task ${diagnostic.id}: ${diagnostic.message}`);
     }
@@ -1081,7 +1093,7 @@ export class BackgroundTaskRegistry {
     task.name = record.name;
     task.command = record.command;
     task.description = record.description;
-    if (record.notifyOnCompletion !== undefined) task.notifyOnCompletion = record.notifyOnCompletion;
+    if (record.notifyOnCompletion !== undefined) task.notifyOnCompletion = record.notifyOnCompletion && !(record.notificationPolicy === 'failure' && record.status === 'completed');
     if (record.triggerOnCompletion !== undefined) task.triggerOnCompletion = record.triggerOnCompletion;
     task.slurm = record.slurm;
     task.lifetime = 'persistent';

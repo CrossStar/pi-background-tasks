@@ -31,6 +31,7 @@ Generated navigation for every package-local documentation page. This index inte
 | [tools/bg_logs](./tools/bg_logs.md) | mixed | contract | stable |
 | [tools/bg_run](./tools/bg_run.md) | mixed | contract | stable |
 | [tools/bg_run_pi_attested](./tools/bg_run_pi_attested.md) | mixed | contract | stable |
+| [tools/bg_schedule](./tools/bg_schedule.md) | authored | behavioral | evolving |
 | [tools/bg_status](./tools/bg_status.md) | mixed | contract | stable |
 
 ### maintainer
@@ -85,7 +86,7 @@ Generated navigation for every package-local documentation page. This index inte
 - **reference**: [reference/runtime-contracts](./reference/runtime-contracts.md), [reference/shortcuts-and-dock](./reference/shortcuts-and-dock.md)
 - **root**: [BACKGROUND-TASKS-INSTRUCTIONS](./BACKGROUND-TASKS-INSTRUCTIONS.md), [choose-a-workflow](./choose-a-workflow.md), [getting-started](./getting-started.md), [INDEX](./INDEX.md), [PERSISTENT-REMOTE](./PERSISTENT-REMOTE.md), [PUBLISHING](./PUBLISHING.md), [read-before-edit](./read-before-edit.md), [session-ownership](./session-ownership.md), [TEST_PLAN](./TEST_PLAN.md), [TESTING](./TESTING.md), [THIRD_PARTY_NOTICES](./THIRD_PARTY_NOTICES.md)
 - **subsystems**: [subsystems/anthropic-attribution](./subsystems/anthropic-attribution.md), [subsystems/attested-pi-runs](./subsystems/attested-pi-runs.md), [subsystems/background-task-runtime](./subsystems/background-task-runtime.md), [subsystems/child-launch-durability-and-safety](./subsystems/child-launch-durability-and-safety.md), [subsystems/docs-freshness-gate](./subsystems/docs-freshness-gate.md), [subsystems/host-ui-and-telemetry](./subsystems/host-ui-and-telemetry.md), [subsystems/persistent-runtime](./subsystems/persistent-runtime.md)
-- **tools**: [tools/bg_kill](./tools/bg_kill.md), [tools/bg_logs](./tools/bg_logs.md), [tools/bg_run](./tools/bg_run.md), [tools/bg_run_pi_attested](./tools/bg_run_pi_attested.md), [tools/bg_status](./tools/bg_status.md)
+- **tools**: [tools/bg_kill](./tools/bg_kill.md), [tools/bg_logs](./tools/bg_logs.md), [tools/bg_run](./tools/bg_run.md), [tools/bg_run_pi_attested](./tools/bg_run_pi_attested.md), [tools/bg_schedule](./tools/bg_schedule.md), [tools/bg_status](./tools/bg_status.md)
 
 ## Public surface owners
 
@@ -100,6 +101,8 @@ Generated navigation for every package-local documentation page. This index inte
 | `command:jobs` | [commands/jobs](./commands/jobs.md) |
 | `command:kill` | [commands/kill](./commands/kill.md) |
 | `command:logs` | [commands/logs](./commands/logs.md) |
+| `command:schedule` | [tools/bg_schedule](./tools/bg_schedule.md) |
+| `command:schedules` | [tools/bg_schedule](./tools/bg_schedule.md) |
 | `command:tasks` | [commands/task-manager](./commands/task-manager.md) |
 | `eventbus:background-task-v1` | [api/eventbus-v1](./api/eventbus-v1.md) |
 | `renderer:background-task-notification` | [concepts/completion-delivery](./concepts/completion-delivery.md) |
@@ -109,28 +112,32 @@ Generated navigation for every package-local documentation page. This index inte
 | `tool:bg_logs` | [tools/bg_logs](./tools/bg_logs.md) |
 | `tool:bg_run` | [tools/bg_run](./tools/bg_run.md) |
 | `tool:bg_run_pi_attested` | [tools/bg_run_pi_attested](./tools/bg_run_pi_attested.md) |
+| `tool:bg_schedule` | [tools/bg_schedule](./tools/bg_schedule.md) |
 | `tool:bg_status` | [tools/bg_status](./tools/bg_status.md) |
 
 ## Public surface inventory
 
 | Kind | Name | ID | Provenance |
 | --- | --- | --- | --- |
-| command | `bg` | `command:bg` | `src/extension.ts:621` |
-| command | `bg_forget` | `command:bg_forget` | `src/extension.ts:663` |
-| command | `bg-clear` | `command:bg-clear` | `src/extension.ts:681` |
-| command | `bg-tasks` | `command:bg-tasks` | `src/extension.ts:655` |
-| command | `bg-update` | `command:bg-update` | `src/extension.ts:689` |
+| command | `bg` | `command:bg` | `src/extension.ts:667` |
+| command | `bg_forget` | `command:bg_forget` | `src/extension.ts:709` |
+| command | `bg-clear` | `command:bg-clear` | `src/extension.ts:727` |
+| command | `bg-tasks` | `command:bg-tasks` | `src/extension.ts:701` |
+| command | `bg-update` | `command:bg-update` | `src/extension.ts:735` |
 | command | `claude-cache` | `command:claude-cache` | `src/core/anthropic-attribution.ts:1928` |
-| command | `jobs` | `command:jobs` | `src/extension.ts:727` |
-| command | `kill` | `command:kill` | `src/extension.ts:771` |
-| command | `logs` | `command:logs` | `src/extension.ts:740` |
-| command | `tasks` | `command:tasks` | `src/extension.ts:647` |
-| tool | `bg_kill` | `tool:bg_kill` | `src/extension.ts:1049` |
-| tool | `bg_logs` | `tool:bg_logs` | `src/extension.ts:1003` |
-| tool | `bg_run` | `tool:bg_run` | `src/extension.ts:804` |
-| tool | `bg_run_pi_attested` | `tool:bg_run_pi_attested` | `src/extension.ts:907` |
-| tool | `bg_status` | `tool:bg_status` | `src/extension.ts:972` |
-| shortcut | `ctrl+alt+c` | `shortcut:ctrl+alt+c` | `src/extension.ts:719` |
-| shortcut | `shift+down` | `shortcut:shift+down` | `src/extension.ts:712` |
-| renderer | `background-task-notification` | `renderer:background-task-notification` | `src/extension.ts:481` |
+| command | `jobs` | `command:jobs` | `src/extension.ts:773` |
+| command | `kill` | `command:kill` | `src/extension.ts:817` |
+| command | `logs` | `command:logs` | `src/extension.ts:786` |
+| command | `schedule` | `command:schedule` | `src/extension.ts:665` |
+| command | `schedules` | `command:schedules` | `src/extension.ts:664` |
+| command | `tasks` | `command:tasks` | `src/extension.ts:693` |
+| tool | `bg_kill` | `tool:bg_kill` | `src/extension.ts:1110` |
+| tool | `bg_logs` | `tool:bg_logs` | `src/extension.ts:1049` |
+| tool | `bg_run` | `tool:bg_run` | `src/extension.ts:850` |
+| tool | `bg_run_pi_attested` | `tool:bg_run_pi_attested` | `src/extension.ts:953` |
+| tool | `bg_schedule` | `tool:bg_schedule` | `src/extension.ts:661` |
+| tool | `bg_status` | `tool:bg_status` | `src/extension.ts:1018` |
+| shortcut | `ctrl+alt+c` | `shortcut:ctrl+alt+c` | `src/extension.ts:765` |
+| shortcut | `shift+down` | `shortcut:shift+down` | `src/extension.ts:758` |
+| renderer | `background-task-notification` | `renderer:background-task-notification` | `src/extension.ts:504` |
 | eventbus | `background-task-v1` | `eventbus:background-task-v1` | `src/core/extension-api.ts` |

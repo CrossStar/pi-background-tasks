@@ -30,17 +30,17 @@ This generated registry lists production environment-variable references, runtim
 | `PI_API_KEY` | remove | `src/core/attested-pi-run.ts:135` |
 | `PI_AUTH_FILE` | remove | `src/core/attested-pi-run.ts:135` |
 | `PI_BG_DISABLE_PI_TELEMETRY` | read | `src/core/registry.ts:212` |
-| `PI_BG_DISABLE_UPDATE_CHECK` | read | `src/extension.ts:510` |
+| `PI_BG_DISABLE_UPDATE_CHECK` | read | `src/extension.ts:533` |
 | `PI_BG_MAX_OUTPUT_BYTES` | read | `src/core/registry.ts:72` |
-| `PI_BG_REGISTRY_URL` | read | `src/extension.ts:519` |
+| `PI_BG_REGISTRY_URL` | read | `src/extension.ts:542` |
 | `PI_BG_SHELL` | read | `src/core/common.ts:667` |
 | `PI_BG_SHELL_PATH` | read | `src/core/common.ts:668` |
 | `PI_BG_SOURCE_HEAD_BYTES` | read | `src/core/remote-persistent.ts:79` |
 | `PI_BG_SOURCE_TAIL_BYTES` | read | `src/core/remote-persistent.ts:78` |
 | `PI_CACHE_RETENTION` | read | `src/core/anthropic-attribution.ts:587` |
-| `PI_OFFLINE` | read | `src/extension.ts:511` |
+| `PI_OFFLINE` | read | `src/extension.ts:534` |
 | `PIPELINE_ANTHROPIC_ATTRIBUTION_AUDIT_PATH` | read | `src/core/anthropic-attribution.ts:1013` |
-| `SHELL` | read | `src/core/common.ts:663` |
+| `SHELL` | read | `src/core/common.ts:663`<br>`src/extension.ts:658` |
 | `SystemRoot` | read | `src/core/windows-taskkill.ts:96` |
 | `WINDIR` | read | `src/core/windows-taskkill.ts:101` |
 
@@ -50,8 +50,8 @@ This generated registry lists production environment-variable references, runtim
 | --- | --- | --- |
 | directory | `.pi/tasks/<session-id>-<pid>/` | `src/core/registry.ts:966` |
 | task-file | `.pi/tasks/<session-id>-<pid>/<task-id>.attestation.json` | `src/core/attested-pi-run.ts:592` |
-| task-file | `.pi/tasks/<session-id>-<pid>/<task-id>.json` | `src/core/registry.ts:1191` |
-| task-file | `.pi/tasks/<session-id>-<pid>/<task-id>.output` | `src/core/registry.ts:1254` |
+| task-file | `.pi/tasks/<session-id>-<pid>/<task-id>.json` | `src/core/registry.ts:1203` |
+| task-file | `.pi/tasks/<session-id>-<pid>/<task-id>.output` | `src/core/registry.ts:1266` |
 | task-file | `.pi/tasks/<session-id>-<pid>/<task-id>.pi-events.jsonl` | `src/core/attested-pi-run.ts:589` |
 | task-file | `.pi/tasks/<session-id>-<pid>/<task-id>.pi-telemetry-wrapper.cjs` | `src/core/attested-pi-run.ts:591` |
 | task-file | `.pi/tasks/<session-id>-<pid>/<task-id>.stderr` | `src/core/attested-pi-run.ts:590` |

@@ -6,7 +6,7 @@ let cached: PersistentRuntimeBundle | undefined;
 /** Hash is SHA256 of canonical JSON object containing sorted UTF-8 assets. */
 export function persistentRuntimeBundle(): PersistentRuntimeBundle {
   if (!cached) {
-    const names = ['daemon.mjs', 'shared.mjs', 'supervisor.mjs', 'windows-tree.mjs', 'remote-bridge.mjs', 'log-sources.mjs', 'slurm-watch.mjs'].sort();
+    const names = ['cron.mjs', 'scheduler.mjs', 'daemon.mjs', 'shared.mjs', 'supervisor.mjs', 'windows-tree.mjs', 'remote-bridge.mjs', 'log-sources.mjs', 'slurm-watch.mjs'].sort();
     const entries = names.map(name => {
       try { return [name, readFileSync(new URL(`../persistent/${name}`, import.meta.url), 'utf8')] as const; }
       catch (error) { throw new Error(`Persistent runtime asset unavailable: ${name}`, { cause: error }); }

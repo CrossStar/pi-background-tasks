@@ -12,6 +12,23 @@ export interface SlurmAttach {
     jobId: string; arrayTaskId?: number; keyPattern?: string;
     logs?: {files?: string[]; extra?: string[]};
 }
+export interface ScheduleRequest {
+    action: 'create' | 'list' | 'get' | 'pause' | 'resume' | 'delete' | 'run_now';
+    ownerSession: string;
+    scheduleId?: string;
+    cwd?: string;
+    cron?: string;
+    timezone?: string;
+    isAgent?: false;
+    launch?: Omit<StartRequest, 'id' | 'env'>;
+}
+export interface ScheduleRecord {
+    id: string; ownerSession: string; cwd: string; name: string; cron: string; timezone: string;
+    paused: boolean; deleted?: boolean; nextTrigger: number; runIndex: number; failureStreak: number;
+    events: Array<{at:number; type:string; taskId?:string; diagnostic?:string}>;
+    runs: Array<{id: string; scheduleId: string; runIndex: number; claimedAt: number; finishedAt?: number; status?: string; diagnostic?: string}>;
+}
+export type ScheduleResult = ScheduleRecord | {records: ScheduleRecord[]; diagnostics: string[]} | {skipped: string} | {id:string; scheduleId:string; runIndex:number; claimedAt:number; diagnostic?:string};
 export interface StartRequest {
     sources?: LogSource[] | undefined;
     slurm?: SlurmAttach | undefined;
@@ -33,6 +50,9 @@ export interface StartRequest {
 export interface AdmissionDiagnostic { id: string; message: string }
 export interface TaskList extends Array<TaskRecord> { diagnostics: AdmissionDiagnostic[] }
 export interface TaskRecord {
+    notificationPolicy?: 'failure';
+    scheduleId?: string;
+    runIndex?: number;
     sources?: LogSource[];
     slurm?: SlurmAttach;
     id: string;
@@ -118,6 +138,12 @@ export function createClient(options: {
     }
     return {
         ensureService,
+        async schedule(request: ScheduleRequest): Promise<ScheduleResult> {
+            await ensureService();
+            const capability = await transport('ping', {}) as {schedules?: number};
+            if (capability.schedules !== 1) throw Error('Daemon lacks scheduler support; restart the daemon retaining supervisors');
+            return await call('schedule', {...request}) as ScheduleResult;
+        },
         async logs(id: string, offset: number, maxBytes: number, ownerSession?: string, source?: string) {
             return await call('logs', {id, offset, maxBytes, ownerSession, source}) as {data: string; nextOffset: number; size: number; eof: boolean; identity: string; cachedAt: number};
         },

@@ -1,3 +1,4 @@
+import { createScheduler } from './scheduler.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -42,10 +43,11 @@ function checkOwner(record, owner) {
     if (owner !== undefined && record.ownerSession !== owner) throw Error('Session ownership mismatch');
 }
 const daemonIdentity = crypto.randomUUID();
-const service = server(async (method, p) => {
+async function handle(method, p) {
     if (p.ownerSession !== undefined && (typeof p.ownerSession !== 'string' || !p.ownerSession.length)) throw Error('Invalid ownerSession');
+    if (method === 'schedule') return scheduler.call(p);
     if (method === 'ping')
-        return { pid: process.pid, startToken: daemonIdentity, protocolVersion: 2, sessionOwnership: 1 };
+        return { pid: process.pid, startToken: daemonIdentity, protocolVersion: 2, sessionOwnership: 1, schedules: 1 };
     if (method === 'logs' || method === 'mirrorLogs') {
         let r = load(p.id);
         if (!r) return null;
@@ -173,7 +175,7 @@ const service = server(async (method, p) => {
                 throw Error('Task admission exists; never replay');
             throw e;
         }
-        const r = { recordVersion: 2, sources: p.sources, slurm: p.slurm, id: p.id, cwd: p.cwd, name: p.name, command: p.command, description: p.description, ownerSession: p.ownerSession, notifyOnCompletion: p.notifyOnCompletion, triggerOnCompletion: p.triggerOnCompletion, status: 'running', startedAt: Date.now(), outputFile: path.join(dir, 'output.log'), capability: crypto.randomBytes(32).toString('hex') };
+        const r = { notificationPolicy:p.notificationPolicy, scheduleId:p.scheduleId, runIndex:p.runIndex, recordVersion: 2, sources: p.sources, slurm: p.slurm, id: p.id, cwd: p.cwd, name: p.name, command: p.command, description: p.description, ownerSession: p.ownerSession, notifyOnCompletion: p.notifyOnCompletion, triggerOnCompletion: p.triggerOnCompletion, status: 'running', startedAt: Date.now(), outputFile: path.join(dir, 'output.log'), capability: crypto.randomBytes(32).toString('hex') };
         fs.closeSync(fs.openSync(r.outputFile, 'wx', 0o600));
         atomic(target, r);
         const c = spawn(process.execPath, [fileURLToPath(new URL('./supervisor.mjs', import.meta.url)), p.id], { windowsHide: true, env: { ...process.env, PI_BG_SERVICE_DIR: root }, detached: true, stdio: ['pipe', 'ignore', 'ignore'] });
@@ -184,7 +186,9 @@ const service = server(async (method, p) => {
         return get(p.id);
     }
     throw Error('Unknown method');
-});
+}
+const scheduler = createScheduler({root, atomic, privateDir, load, start:p => handle('start', p)});
+const service = server(handle);
 // The OS socket bind arbitrates concurrent starters. Never unlink an endpoint
 // based on failed health checks: another daemon may be starting.
 const address = endpoint('daemon');
@@ -202,6 +206,8 @@ service.on('error', async (e) => {
     process.exit(1);
 });
 service.listen(address, () => {
+    setInterval(() => { scheduler.tick().catch(() => {}); }, 1000).unref();
+    scheduler.tick().catch(() => {});
     if (!address.startsWith('\0') && process.platform !== 'win32')
         fs.chmodSync(address, 0o600);
 });

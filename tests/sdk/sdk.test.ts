@@ -756,7 +756,7 @@ void describe('sdk', () => {
   void it('registers commands, tools, shortcuts, renderers, and runs with output and metadata files', async () => {
     const { session, cwd } = await harness();
     try {
-      const retainedTools = ['bg_run', 'bg_run_pi_attested', 'bg_status', 'bg_logs', 'bg_kill'];
+      const retainedTools = ['bg_run', 'bg_run_pi_attested', 'bg_schedule', 'bg_status', 'bg_logs', 'bg_kill'];
       assert.deepEqual(
         session.getActiveToolNames().filter((name) => name.startsWith('bg_') || name.startsWith('fusion_')).sort(),
         retainedTools.sort(),
@@ -778,7 +778,7 @@ void describe('sdk', () => {
       assert.match(JSON.stringify(isAgentSchema), /LLM\/agent/);
       const cmds = session.extensionRunner.getRegisteredCommands().map((c) => c.invocationName);
       assert.deepEqual([...cmds].sort(), [
-        'bg', 'jobs', 'logs', 'kill', 'tasks', 'bg-tasks', 'bg-clear', 'bg-update', 'bg_forget',
+        'bg', 'jobs', 'logs', 'kill', 'tasks', 'bg-tasks', 'bg-clear', 'bg-update', 'bg_forget', 'schedule', 'schedules',
       ].sort());
       assert.equal(cmds.includes('fusion'), false);
       assert.equal(cmds.includes('fusion-models'), false);

@@ -5,7 +5,7 @@ mode: authored
 review_policy: behavioral
 stability: stable
 covers_surfaces: []
-covers_sources: [extensions/background-tasks.ts, src/core/completion-receipt.ts, src/core/update-check.ts, src/extension.ts, src/ui/background-tasks-manager.ts, src/ui/log-search.ts, src/ui/sanitize-display.ts]
+covers_sources: [extensions/background-tasks.ts, src/core/completion-receipt.ts, src/core/update-check.ts, src/extension.ts, src/ui/background-tasks-manager.ts, src/ui/log-search.ts, src/ui/sanitize-display.ts, src/ui/schedule-presentation.ts]
 ---
 # Host UI and telemetry
 
@@ -19,6 +19,10 @@ This subsystem owns the extension entrypoint, command/tool registration, footer 
 - tools: `bg_run`, `bg_status`, `bg_logs`, `bg_kill` plus package-owned advanced tools documented elsewhere;
 - shortcuts: `shift+down` and `ctrl+alt+c`;
 - renderer: `background-task-notification`.
+
+## Schedule presentation
+
+`/schedules` and `/schedule` show a read-only scrolling view in the TUI and readable notifications in other modes. Arrow keys scroll and Enter/Escape close. Lists use collapsed summaries without run history; single schedule results retain full details. Next triggers use the schedule timezone with an explicit zone label (invalid zones fall back to labeled UTC). Failed or missing-detail tool results fall back to sanitized text bounded to 4096 characters. `bg_schedule` retains JSON model content and structured details with readable collapsed and expanded rendering. Schedule text is sanitized before display; paused and deleted definitions have no predicted next trigger. Unfinished claims are labeled outcome pending. Scheduled task rows carry an early `[S]` marker and detail metadata includes the full schedule ID and run index.
 
 ## Execution discovery
 

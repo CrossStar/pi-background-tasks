@@ -15,7 +15,7 @@ This authored section defines the boundary: documentation facts are extracted fr
 - Canonical package version: `2.8.0`
 - Governed markdown docs: 42
 - Public surfaces extracted: 22
-- Governed production sources: 33
+- Governed production sources: 34
 - Tool contracts extracted: 6
 - Schema IDs extracted: 7
 - Environment variable references extracted: 27

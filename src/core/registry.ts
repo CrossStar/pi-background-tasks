@@ -1088,6 +1088,8 @@ export class BackgroundTaskRegistry {
     if (this.tasks.get(task.id) !== task) return;
     if (record.ownerSession !== this.ownerSession || task.ownerSession !== this.ownerSession) throw new Error('Persistent task owner mismatch');
     this.durableRefreshFailures.delete(task);
+    task.scheduleId = record.scheduleId;
+    task.runIndex = record.runIndex;
     if (task.status !== 'running') return;
     task.sources = record.sources;
     task.name = record.name;

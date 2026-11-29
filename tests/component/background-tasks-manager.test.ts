@@ -74,6 +74,21 @@ const theme = new Theme(
   'truecolor',
 );
 
+it('keeps scheduled association visible in compact and full panels', () => {
+  for (const compact of [false, true]) {
+    const h = manager(compact ? {getHeight: () => 35} : {}, [task({scheduleId:'schedule-full-identity', runIndex:7, name:'夜間'.repeat(40)})]);
+    try {
+      const list = stripAnsi(h.instance.render(120).join('\n'));
+      assert.match(list, /\[S\]/);
+      assert.match(list, /schedule-full-identity/);
+      h.instance.handleInput('\r');
+      const detail = stripAnsi(h.instance.render(120).join('\n'));
+      assert.match(detail, /schedule-full-identity.*run #7/);
+      for (const line of h.instance.render(60)) assert.ok(visibleWidth(line) <= 60);
+    } finally { h.instance.dispose(); }
+  }
+});
+
 function task(overrides: Partial<BackgroundTaskForUi> = {}): BackgroundTaskForUi {
   const now = Date.now();
   return {

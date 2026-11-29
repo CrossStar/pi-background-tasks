@@ -35,6 +35,8 @@ export interface TaskToolUsage {
 }
 
 export interface BgTaskSnapshot {
+  scheduleId?: string | undefined;
+  runIndex?: number | undefined;
   sources?: import('../persistent/client.ts').LogSource[] | undefined;
   slurm?: import('../persistent/client.ts').SlurmAttach | undefined;
   ownerSession?: string | undefined;
@@ -695,6 +697,8 @@ export function normalizeMaxBytes(value: unknown, fallback = DEFAULT_LOG_BYTES):
 
 export function snapshot(task: BgTask): BgTaskSnapshot {
   return {
+    scheduleId: task.scheduleId,
+    runIndex: task.runIndex,
     ownerSession: task.ownerSession,
     sources: task.sources,
     slurm: task.slurm,
@@ -753,7 +757,7 @@ export function formatSnapshotList(tasks: BgTaskSnapshot[], now = Date.now()): s
         .filter(Boolean)
         .join(' ');
       const telemetryText = telemetry ? ` ${telemetry}` : '';
-      return `${statusIcon} ${task.id} ${task.status} ${age}${code}${pid}${telemetryText} — ${truncateChars(taskDisplayName(task), COMMAND_PREVIEW_CHARS)}${error}\n    output: ${task.outputPath}`;
+      return `${statusIcon} ${task.scheduleId ? `[schedule ${task.scheduleId} #${task.runIndex ?? '?'}] ` : ''}${task.id} ${task.status} ${age}${code}${pid}${telemetryText} — ${truncateChars(taskDisplayName(task), COMMAND_PREVIEW_CHARS)}${error}\n    output: ${task.outputPath}`;
     })
     .join('\n');
 }

@@ -11,7 +11,7 @@ covers_sources: []
 
 <!-- pi-docs:begin name="tool-contract-bg_schedule" generator="scripts/docs/generate.mjs" -->
 - Label: **Background Schedules**
-- Source: `src/extension.ts:661`
+- Source: `src/extension.ts:663`
 - Description: Manage durable ordinary shell schedules. Five-field cron; UTC default; skip overlap; failure-only notifications without automatic turns. No agents.
 - Root schema: `object`
 
@@ -76,7 +76,9 @@ covers_sources: []
 
 `bg_schedule` accepts action create, list, get, pause, resume, delete, or run_now. Create requires command and five-field numeric cron; name, timezone (UTC default), and timeoutSeconds are optional. Other individual operations require scheduleId. Agent execution is not supported.
 
-`/schedules` lists schedules. `/schedule` accepts a JSON object with the same arguments, for example:
+`/schedules` opens a read-only scrolling schedule view (arrow keys scroll; Enter/Escape close). Non-TUI modes receive readable notifications. Tool results retain JSON and structured details while the TUI shows concise schedule fields and expandable run history. Paused/deleted schedules show no next trigger; unfinished claims show outcome pending. Scheduled executions have an early `[S]` marker in the task panel and full schedule ID/run index in details.
+
+`/schedule` accepts a JSON object with the same arguments, for example:
 
 ```text
 /schedule {"action":"create","name":"Daily report","cron":"0 9 * * *","timezone":"UTC","command":"./report.sh"}

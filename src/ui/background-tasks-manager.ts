@@ -841,6 +841,7 @@ export class BackgroundTasksManager implements Component {
       ` ${formatSize(task.bytesWritten)} · ${changed}`,
       ` ${sanitizeDisplay(task.command)}`,
     ];
+    if (task.scheduleId) lines.push(` Schedule: ${sanitizeDisplay(task.scheduleId)} · run #${task.runIndex ?? '?'}`);
     if (task.error) lines.push(this.theme.fg('error', ` Error: ${sanitizeDisplay(task.error)}`));
     this.previewLogTop = lines.length + 1;
     lines.push(...this.renderOutputBox(Math.max(4, width - 2)));
@@ -948,7 +949,7 @@ export class BackgroundTasksManager implements Component {
         const pointer = selected ? '›' : ' ';
         const unseen = task.status !== 'running' && !this.options.isSeen(task.id);
         const unreadMark = unseen ? this.theme.fg('warning', '●') : ' ';
-        const rawName = truncateChars(sanitizeDisplay(taskDisplayName(task)), maxNameWidth);
+        const rawName = truncateToWidth(sanitizeDisplay(taskDisplayName(task)), maxNameWidth);
         const name =
           task.status === 'failed'
             ? this.theme.fg('error', rawName)
@@ -967,7 +968,7 @@ export class BackgroundTasksManager implements Component {
         const activityText = activity ? ` ${this.theme.fg('warning', activity)}` : '';
         const exit =
           task.status !== 'running' ? this.theme.fg('dim', formatExitCodeText(task.exitCode)) : '';
-        let row = ` ${pointer} ${unreadMark} ${name} ${this.theme.fg('dim', sanitizeDisplay(task.id))} ${this.theme.fg('dim', '·')} ${status}${exit} ${this.theme.fg('dim', `${runtime} ${size} ${outputAge}`)}${activityText}`;
+        let row = ` ${pointer} ${unreadMark} ${task.scheduleId ? '[S] ' : ''}${name} ${this.theme.fg('dim', sanitizeDisplay(task.id))} ${this.theme.fg('dim', '·')} ${status}${exit} ${this.theme.fg('dim', `${runtime} ${size} ${outputAge}`)}${activityText}`;
         if (selected) row = this.theme.fg('accent', padAnsi(truncateToWidth(row, width - 4), width - 4));
         body.push(row);
       }
@@ -1044,6 +1045,7 @@ export class BackgroundTasksManager implements Component {
         ` ${sanitizeDisplay(task.command)}`,
       );
     }
+    if (task.scheduleId) body.push(` Schedule: ${sanitizeDisplay(task.scheduleId)} · run #${task.runIndex ?? '?'}`);
     if (task.execution?.kind === 'external') {
       body.push(` Backend: ${sanitizeDisplay(task.execution.id)}`);
       body.push(` Execution cwd: ${sanitizeDisplay(task.execution.cwd ?? 'owned by provider (legacy contract)')}`);

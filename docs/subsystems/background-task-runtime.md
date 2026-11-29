@@ -13,6 +13,8 @@ The runtime owns task identity, shell invocation, process lifecycle, bounded log
 
 ## Core contracts
 
+Optional `scheduleId` and `runIndex` are retained from durable records in task snapshots, including restoration. Status and jobs output expose this association; stopping a task still stops only that execution.
+
 - Task statuses are exactly `running`, `completed`, `failed`, and `killed`.
 - Terminal statuses are exactly `completed`, `failed`, and `killed`.
 - Session-owned runtime directory: `.pi/tasks/<session-id>-<pid>/` under the project cwd. Durable local non-agent tasks use stable per-user service storage instead.

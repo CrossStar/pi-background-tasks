@@ -57,7 +57,7 @@
       "state": "stale-authored-prose"
     },
     {
-      "authored_body_sha256": "sha256:d5c88105385be48fc084dcd7f39814fccc1847d00f8350dea41e0ffe7f5d3a4d",
+      "authored_body_sha256": "sha256:6ea4e3dd5e3b9eb6ab673bada4da03f87f7641e20748342afcbc644643cd04b2",
       "covers_sources": [
         "src/core/common.ts",
         "src/core/monitor-exclusion.ts",
@@ -83,7 +83,7 @@
       "state": "stale-authored-prose"
     },
     {
-      "authored_body_sha256": "sha256:3a7eec4866c7247a1c729fe6b47f9f4de0bd6fbf3390bc2972a8c2db6840d6d9",
+      "authored_body_sha256": "sha256:18177ab77caab63ce5edbc5a52fb6668da4d21572900fd03770dddee986e1e71",
       "covers_sources": [
         "extensions/background-tasks.ts",
         "src/core/completion-receipt.ts",
@@ -91,7 +91,8 @@
         "src/extension.ts",
         "src/ui/background-tasks-manager.ts",
         "src/ui/log-search.ts",
-        "src/ui/sanitize-display.ts"
+        "src/ui/sanitize-display.ts",
+        "src/ui/schedule-presentation.ts"
       ],
       "doc_id": "subsystems/host-ui-and-telemetry",
       "rel": "docs/subsystems/host-ui-and-telemetry.md",
@@ -100,7 +101,7 @@
       "state": "stale-authored-prose"
     },
     {
-      "authored_body_sha256": "sha256:6a19284e22e53dd306f023ab10c529285594c7bd4036fa58def6219dcc4b7d75",
+      "authored_body_sha256": "sha256:f3a5cfb64b4c988ad4611b56eda5712b0392202248922ece496d124db9527dcf",
       "covers_sources": [
         "src/persistent/client.ts",
         "src/persistent/cron.d.mts",
@@ -484,7 +485,8 @@
         "src/extension.ts",
         "src/ui/background-tasks-manager.ts",
         "src/ui/log-search.ts",
-        "src/ui/sanitize-display.ts"
+        "src/ui/sanitize-display.ts",
+        "src/ui/schedule-presentation.ts"
       ],
       "covers_surfaces": [],
       "mode": "authored",
@@ -765,35 +767,35 @@
         "id": "command:bg",
         "kind": "command",
         "name": "bg",
-        "source": "src/extension.ts:667"
+        "source": "src/extension.ts:676"
       },
       {
         "description": "Forget one persistent remote task monitor by exact ID without stopping the task",
         "id": "command:bg_forget",
         "kind": "command",
         "name": "bg_forget",
-        "source": "src/extension.ts:709"
+        "source": "src/extension.ts:718"
       },
       {
         "description": "Clear finished background task footer notices",
         "id": "command:bg-clear",
         "kind": "command",
         "name": "bg-clear",
-        "source": "src/extension.ts:727"
+        "source": "src/extension.ts:736"
       },
       {
         "description": "Open the background task manager UI",
         "id": "command:bg-tasks",
         "kind": "command",
         "name": "bg-tasks",
-        "source": "src/extension.ts:701"
+        "source": "src/extension.ts:710"
       },
       {
         "description": "Show how to update pi-background-tasks to the latest published version",
         "id": "command:bg-update",
         "kind": "command",
         "name": "bg-update",
-        "source": "src/extension.ts:735"
+        "source": "src/extension.ts:744"
       },
       {
         "description": "Show or set Claude cache retention for this session (short, long, default)",
@@ -807,42 +809,42 @@
         "id": "command:jobs",
         "kind": "command",
         "name": "jobs",
-        "source": "src/extension.ts:773"
+        "source": "src/extension.ts:782"
       },
       {
         "description": "Stop a running background task: /kill <id>",
         "id": "command:kill",
         "kind": "command",
         "name": "kill",
-        "source": "src/extension.ts:817"
+        "source": "src/extension.ts:826"
       },
       {
         "description": "Show bounded output from a background task: /logs <id> [maxBytes]",
         "id": "command:logs",
         "kind": "command",
         "name": "logs",
-        "source": "src/extension.ts:786"
+        "source": "src/extension.ts:795"
       },
       {
         "description": "Manage schedules: /schedule <JSON bg_schedule arguments>",
         "id": "command:schedule",
         "kind": "command",
         "name": "schedule",
-        "source": "src/extension.ts:665"
+        "source": "src/extension.ts:674"
       },
       {
         "description": "List durable schedules in this session",
         "id": "command:schedules",
         "kind": "command",
         "name": "schedules",
-        "source": "src/extension.ts:664"
+        "source": "src/extension.ts:673"
       },
       {
         "description": "Open the Claude-like background task manager UI",
         "id": "command:tasks",
         "kind": "command",
         "name": "tasks",
-        "source": "src/extension.ts:693"
+        "source": "src/extension.ts:702"
       }
     ],
     "eventbus": [
@@ -870,7 +872,7 @@
         "id": "renderer:background-task-notification",
         "kind": "renderer",
         "name": "background-task-notification",
-        "source": "src/extension.ts:504"
+        "source": "src/extension.ts:506"
       }
     ],
     "shortcut": [
@@ -879,14 +881,14 @@
         "id": "shortcut:ctrl+alt+c",
         "kind": "shortcut",
         "name": "ctrl+alt+c",
-        "source": "src/extension.ts:765"
+        "source": "src/extension.ts:774"
       },
       {
         "description": "Open focused background task footer dock",
         "id": "shortcut:shift+down",
         "kind": "shortcut",
         "name": "shift+down",
-        "source": "src/extension.ts:758"
+        "source": "src/extension.ts:767"
       }
     ],
     "tool": [
@@ -912,7 +914,7 @@
           ],
           "type": "object"
         },
-        "source": "src/extension.ts:1110"
+        "source": "src/extension.ts:1119"
       },
       {
         "description": "Read bounded output from a background task for deliberate inspection; this is not a waiting primitive. Output is capped at 50.0KB for model safety and points to the full output file when truncated.",
@@ -952,7 +954,7 @@
           "required": [],
           "type": "object"
         },
-        "source": "src/extension.ts:1049"
+        "source": "src/extension.ts:1058"
       },
       {
         "description": "Start a named long-running shell command or attach a read-only Slurm monitor in the background and return immediately with a task ID and output path. By default, completed, failed, or killed terminal state is delivered automatically as <background-task-notification> and starts a follow-up agent turn; do not sleep or poll merely to wait. Output is written to .pi/tasks and model-visible logs are bounded to 50.0KB.",
@@ -1055,7 +1057,7 @@
           "required": [],
           "type": "object"
         },
-        "source": "src/extension.ts:850"
+        "source": "src/extension.ts:859"
       },
       {
         "description": "Opt-in evidence-oriented direct Pi spawn. Launches exactly one `pi --mode json` child, records raw Pi events/stderr, hashes prompt/report/output, observes OAuth through ModelRegistry, and emits a strict attestation sidecar only after successful completion.",
@@ -1116,7 +1118,7 @@
           ],
           "type": "object"
         },
-        "source": "src/extension.ts:953"
+        "source": "src/extension.ts:962"
       },
       {
         "description": "Manage durable ordinary shell schedules. Five-field cron; UTC default; skip overlap; failure-only notifications without automatic turns. No agents.",
@@ -1164,7 +1166,7 @@
           ],
           "type": "object"
         },
-        "source": "src/extension.ts:661"
+        "source": "src/extension.ts:663"
       },
       {
         "description": "Inspect one background task or list all running/recent background tasks. This is a point-in-time inspection tool, not a waiting primitive.",
@@ -1188,7 +1190,7 @@
           "required": [],
           "type": "object"
         },
-        "source": "src/extension.ts:1018"
+        "source": "src/extension.ts:1027"
       }
     ],
     "workflow": []
@@ -1292,6 +1294,9 @@
       "subsystems/host-ui-and-telemetry"
     ],
     "src/ui/sanitize-display.ts": [
+      "subsystems/host-ui-and-telemetry"
+    ],
+    "src/ui/schedule-presentation.ts": [
       "subsystems/host-ui-and-telemetry"
     ]
   },

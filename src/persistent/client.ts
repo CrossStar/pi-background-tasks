@@ -28,7 +28,7 @@ export interface ScheduleRecord {
     events: Array<{at:number; type:string; taskId?:string; diagnostic?:string}>;
     runs: Array<{id: string; scheduleId: string; runIndex: number; claimedAt: number; finishedAt?: number; status?: string; diagnostic?: string}>;
 }
-export type ScheduleResult = ScheduleRecord | {records: ScheduleRecord[]; diagnostics: string[]} | {skipped: string} | {id:string; scheduleId:string; runIndex:number; claimedAt:number; diagnostic?:string};
+export type ScheduleResult = ScheduleRecord | {records: ScheduleRecord[]; diagnostics: Array<string | {scheduleId: string; message: string}>} | {skipped: string} | {id:string; scheduleId:string; runIndex:number; claimedAt:number; diagnostic?:string};
 export interface StartRequest {
     sources?: LogSource[] | undefined;
     slurm?: SlurmAttach | undefined;

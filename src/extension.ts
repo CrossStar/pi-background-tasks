@@ -1,3 +1,5 @@
+import { createScheduleView, formatScheduleResult, formatScheduleToolResult } from './ui/schedule-presentation.ts';
+import { sanitizeDisplay } from './ui/sanitize-display.ts';
 import type {
   ExtensionAPI,
   ExtensionCommandContext,
@@ -659,10 +661,17 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
     return registry.schedule(backgroundTaskContext(ctx), request as Parameters<typeof registry.schedule>[1]);
   };
   pi.registerTool({name:'bg_schedule',label:'Background Schedules',description:'Manage durable ordinary shell schedules. Five-field cron; UTC default; skip overlap; failure-only notifications without automatic turns. No agents.',parameters:scheduleParams,
+    renderCall(args) { return new Text(`bg_schedule ${sanitizeDisplay(args.action ?? '')} ${sanitizeDisplay(args.scheduleId ?? args.name ?? '')}`, 0, 0); },
+    renderResult(result, {expanded, isPartial}) { return new Text(formatScheduleToolResult(result, expanded, isPartial, 'isError' in result && result.isError === true), 0, 0); },
     async execute(_id, params, _signal, _update, ctx) { const result = await schedule(params,ctx); return {content:textContent(JSON.stringify(result,null,2)),details:result}; }
   });
-  pi.registerCommand('schedules',{description:'List durable schedules in this session',handler:async (_args,ctx)=>{try {ctx.ui.notify(JSON.stringify(await schedule({action:'list'},ctx),null,2),'info');} catch(e){ctx.ui.notify(String(e),'error');}}});
-  pi.registerCommand('schedule',{description:'Manage schedules: /schedule <JSON bg_schedule arguments>',handler:async (args,ctx)=>{try {ctx.ui.notify(JSON.stringify(await schedule(JSON.parse(args),ctx),null,2),'info');} catch(e){ctx.ui.notify(String(e),'error');}}});
+  const showSchedules = async (result: Awaited<ReturnType<typeof schedule>>, ctx: ExtensionContext) => {
+    const text = formatScheduleResult(result, !('records' in result));
+    if (ctx.mode !== 'tui') { ctx.ui.notify(text, 'info'); return; }
+    await ctx.ui.custom<void>((tui, theme, keys, done) => createScheduleView(text, tui, theme, keys, done));
+  };
+  pi.registerCommand('schedules',{description:'List durable schedules in this session',handler:async (_args,ctx)=>{try {await showSchedules(await schedule({action:'list'},ctx),ctx);} catch(e){ctx.ui.notify(String(e),'error');}}});
+  pi.registerCommand('schedule',{description:'Manage schedules: /schedule <JSON bg_schedule arguments>',handler:async (args,ctx)=>{try {await showSchedules(await schedule(JSON.parse(args),ctx),ctx);} catch(e){ctx.ui.notify(String(e),'error');}}});
 
   pi.registerCommand('bg', {
     description:

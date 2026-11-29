@@ -66,6 +66,7 @@ Generated navigation for every package-local documentation page. This index inte
 | [choose-a-workflow](./choose-a-workflow.md) | authored | contract | stable |
 | [commands/bg](./commands/bg.md) | mixed | contract | stable |
 | [commands/bg-clear](./commands/bg-clear.md) | mixed | contract | stable |
+| [commands/bg-display](./commands/bg-display.md) | authored | contract | stable |
 | [commands/bg-forget](./commands/bg-forget.md) | authored | contract | evolving |
 | [commands/bg-update](./commands/bg-update.md) | mixed | contract | stable |
 | [commands/claude-cache](./commands/claude-cache.md) | mixed | contract | evolving |
@@ -80,7 +81,7 @@ Generated navigation for every package-local documentation page. This index inte
 ## Docs by category
 
 - **api**: [api/eventbus-v1](./api/eventbus-v1.md), [api/execution-backends-v1](./api/execution-backends-v1.md)
-- **commands**: [commands/bg](./commands/bg.md), [commands/bg-clear](./commands/bg-clear.md), [commands/bg-forget](./commands/bg-forget.md), [commands/bg-update](./commands/bg-update.md), [commands/claude-cache](./commands/claude-cache.md), [commands/jobs](./commands/jobs.md), [commands/kill](./commands/kill.md), [commands/logs](./commands/logs.md), [commands/task-manager](./commands/task-manager.md)
+- **commands**: [commands/bg](./commands/bg.md), [commands/bg-clear](./commands/bg-clear.md), [commands/bg-display](./commands/bg-display.md), [commands/bg-forget](./commands/bg-forget.md), [commands/bg-update](./commands/bg-update.md), [commands/claude-cache](./commands/claude-cache.md), [commands/jobs](./commands/jobs.md), [commands/kill](./commands/kill.md), [commands/logs](./commands/logs.md), [commands/task-manager](./commands/task-manager.md)
 - **concepts**: [concepts/completion-delivery](./concepts/completion-delivery.md)
 - **operations**: [operations/configuration](./operations/configuration.md), [operations/releasing](./operations/releasing.md), [operations/testing](./operations/testing.md), [operations/troubleshooting](./operations/troubleshooting.md)
 - **reference**: [reference/runtime-contracts](./reference/runtime-contracts.md), [reference/shortcuts-and-dock](./reference/shortcuts-and-dock.md)
@@ -94,6 +95,7 @@ Generated navigation for every package-local documentation page. This index inte
 | --- | --- |
 | `command:bg` | [commands/bg](./commands/bg.md) |
 | `command:bg-clear` | [commands/bg-clear](./commands/bg-clear.md) |
+| `command:bg-display` | [commands/bg-display](./commands/bg-display.md) |
 | `command:bg-tasks` | [commands/task-manager](./commands/task-manager.md) |
 | `command:bg-update` | [commands/bg-update](./commands/bg-update.md) |
 | `command:bg_forget` | [commands/bg-forget](./commands/bg-forget.md) |
@@ -119,25 +121,26 @@ Generated navigation for every package-local documentation page. This index inte
 
 | Kind | Name | ID | Provenance |
 | --- | --- | --- | --- |
-| command | `bg` | `command:bg` | `src/extension.ts:676` |
-| command | `bg_forget` | `command:bg_forget` | `src/extension.ts:718` |
-| command | `bg-clear` | `command:bg-clear` | `src/extension.ts:736` |
-| command | `bg-tasks` | `command:bg-tasks` | `src/extension.ts:710` |
-| command | `bg-update` | `command:bg-update` | `src/extension.ts:744` |
+| command | `bg` | `command:bg` | `src/extension.ts:733` |
+| command | `bg_forget` | `command:bg_forget` | `src/extension.ts:775` |
+| command | `bg-clear` | `command:bg-clear` | `src/extension.ts:793` |
+| command | `bg-display` | `command:bg-display` | `src/extension.ts:351` |
+| command | `bg-tasks` | `command:bg-tasks` | `src/extension.ts:767` |
+| command | `bg-update` | `command:bg-update` | `src/extension.ts:801` |
 | command | `claude-cache` | `command:claude-cache` | `src/core/anthropic-attribution.ts:1928` |
-| command | `jobs` | `command:jobs` | `src/extension.ts:782` |
-| command | `kill` | `command:kill` | `src/extension.ts:826` |
-| command | `logs` | `command:logs` | `src/extension.ts:795` |
-| command | `schedule` | `command:schedule` | `src/extension.ts:674` |
-| command | `schedules` | `command:schedules` | `src/extension.ts:673` |
-| command | `tasks` | `command:tasks` | `src/extension.ts:702` |
-| tool | `bg_kill` | `tool:bg_kill` | `src/extension.ts:1119` |
-| tool | `bg_logs` | `tool:bg_logs` | `src/extension.ts:1058` |
-| tool | `bg_run` | `tool:bg_run` | `src/extension.ts:859` |
-| tool | `bg_run_pi_attested` | `tool:bg_run_pi_attested` | `src/extension.ts:962` |
-| tool | `bg_schedule` | `tool:bg_schedule` | `src/extension.ts:663` |
-| tool | `bg_status` | `tool:bg_status` | `src/extension.ts:1027` |
-| shortcut | `ctrl+alt+c` | `shortcut:ctrl+alt+c` | `src/extension.ts:774` |
-| shortcut | `shift+down` | `shortcut:shift+down` | `src/extension.ts:767` |
-| renderer | `background-task-notification` | `renderer:background-task-notification` | `src/extension.ts:506` |
+| command | `jobs` | `command:jobs` | `src/extension.ts:839` |
+| command | `kill` | `command:kill` | `src/extension.ts:883` |
+| command | `logs` | `command:logs` | `src/extension.ts:852` |
+| command | `schedule` | `command:schedule` | `src/extension.ts:731` |
+| command | `schedules` | `command:schedules` | `src/extension.ts:730` |
+| command | `tasks` | `command:tasks` | `src/extension.ts:759` |
+| tool | `bg_kill` | `tool:bg_kill` | `src/extension.ts:1176` |
+| tool | `bg_logs` | `tool:bg_logs` | `src/extension.ts:1115` |
+| tool | `bg_run` | `tool:bg_run` | `src/extension.ts:916` |
+| tool | `bg_run_pi_attested` | `tool:bg_run_pi_attested` | `src/extension.ts:1019` |
+| tool | `bg_schedule` | `tool:bg_schedule` | `src/extension.ts:720` |
+| tool | `bg_status` | `tool:bg_status` | `src/extension.ts:1084` |
+| shortcut | `ctrl+alt+c` | `shortcut:ctrl+alt+c` | `src/extension.ts:831` |
+| shortcut | `shift+down` | `shortcut:shift+down` | `src/extension.ts:824` |
+| renderer | `background-task-notification` | `renderer:background-task-notification` | `src/extension.ts:549` |
 | eventbus | `background-task-v1` | `eventbus:background-task-v1` | `src/core/extension-api.ts` |

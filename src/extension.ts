@@ -1,3 +1,6 @@
+import { join } from 'node:path';
+import { defaultDisplaySettings, displayFields, formatFooter, parseDisplayCommand } from './ui/footer-display.ts';
+import { readDisplaySettings, writeDisplaySettings } from './ui/display-settings.ts';
 import { createScheduleView, formatScheduleResult, formatScheduleToolResult } from './ui/schedule-presentation.ts';
 import { sanitizeDisplay } from './ui/sanitize-display.ts';
 import type {
@@ -8,7 +11,7 @@ import type {
   ThemeColor,
   ToolRenderResultOptions,
 } from '@earendil-works/pi-coding-agent';
-import { copyToClipboard, formatSize } from '@earendil-works/pi-coding-agent';
+import { copyToClipboard, formatSize, getAgentDir } from '@earendil-works/pi-coding-agent';
 import { Text, type KeyId } from '@earendil-works/pi-tui';
 import { Type, type Static } from 'typebox';
 import {
@@ -312,6 +315,56 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
     isShuttingDown: () => registry.isShuttingDown(),
   });
 
+  let displaySettings = { ...defaultDisplaySettings };
+  const displayPath = () => join(getAgentDir(), 'background-tasks-ui.json');
+  let scheduleCount: number | undefined;
+  let scheduleRoute = '';
+  let scheduleGeneration = 0;
+  let schedulePending = false;
+  let scheduleAt = 0;
+  function routeKey(ctx: ExtensionContext): string {
+    const provider = resolveExecution();
+    return JSON.stringify([ctx.sessionManager.getSessionId(), ctx.cwd, provider ? ['remote', provider.id, provider.cwd] : ['local']]);
+  }
+  function refreshScheduleCount(force = false): void {
+    const ctx = currentCtx;
+    if (!ctx) return;
+    let key: string;
+    try { key = routeKey(ctx); } catch { scheduleCount = undefined; return; }
+    if (key !== scheduleRoute) { scheduleRoute = key; scheduleCount = undefined; scheduleGeneration++; scheduleAt = 0; }
+    if (schedulePending || (!force && Date.now() - scheduleAt < 5000)) return;
+    schedulePending = true;
+    scheduleAt = Date.now();
+    const generation = scheduleGeneration;
+    void registry.schedule(backgroundTaskContext(ctx), { action: 'list' }).then(result => {
+      if (generation === scheduleGeneration && currentCtx && routeKey(currentCtx) === key) {
+        scheduleCount = 'records' in result ? result.records.filter(record => !record.deleted).length : undefined;
+      }
+    }).catch(() => { if (generation === scheduleGeneration) scheduleCount = undefined; })
+      .finally(() => {
+        schedulePending = false;
+        if (scheduleAt === 0) refreshScheduleCount();
+        updateUi();
+      });
+  }
+
+  pi.registerCommand('bg-display', {
+    description: 'Choose footer categories: show|hide|only <comma-separated fields>, or reset',
+    handler: async (args, ctx) => {
+      try {
+        if (!args.trim()) {
+          ctx.ui.notify(displayFields.map(field => `${field}: ${displaySettings[field] ? 'shown' : 'hidden'}`).join('\n') + '\nUsage: /bg-display show|hide|only running,schedules,failed,stopped,done; /bg-display reset', 'info');
+          return;
+        }
+        const next = parseDisplayCommand(readDisplaySettings(displayPath()), args);
+        writeDisplaySettings(displayPath(), next);
+        displaySettings = next;
+        updateUi(ctx);
+        ctx.ui.notify('Background footer display settings saved.', 'info');
+      } catch (error) { ctx.ui.notify(String(error), 'error'); }
+    },
+  });
+
   function unseenFinishedTasks(): BgTask[] {
     return registry
       .allTasks()
@@ -352,6 +405,9 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
         lastUiSessionId = sessionId;
         lastStatus = undefined;
       }
+      try {
+        if (routeKey(ctx) !== scheduleRoute) { scheduleCount = undefined; scheduleAt = 0; }
+      } catch { scheduleCount = undefined; }
       const allTasks = registry.allTasks();
       const running = allTasks.filter((task) => task.status === 'running');
       const unseenFailed = allTasks.filter(
@@ -363,20 +419,7 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
       const unseenDone = allTasks.filter(
         (task) => task.status === 'completed' && !seenTaskIds.has(task.id),
       );
-      const unseenFinishedCount = unseenFailed.length + unseenStopped.length + unseenDone.length;
-      const updateSegment = formatUpdateSegment(latestKnownVersion, PACKAGE_VERSION ?? '');
-      const parts: string[] = [];
-      if (running.length === 0 && unseenFinishedCount === 0) parts.push('idle');
-      if (running.length > 0) parts.push(`${String(running.length)} running`);
-      if (unseenFailed.length > 0) parts.push(`${String(unseenFailed.length)} failed`);
-      if (unseenStopped.length > 0) parts.push(`${String(unseenStopped.length)} stopped`);
-      if (unseenDone.length > 0) parts.push(`${String(unseenDone.length)} done`);
-      const entryHint = dockOpen
-        ? 'focused'
-        : `Shift↓${unseenFinishedCount > 0 ? ' · /bg-clear' : ''}`;
-      const segments = [...parts, entryHint];
-      if (updateSegment) segments.push(updateSegment);
-      const label = ` bg ${segments.join(' · ')} `;
+      const label = formatFooter({ running: running.length, schedules: scheduleCount, failed: unseenFailed.length, stopped: unseenStopped.length, done: unseenDone.length }, displaySettings, dockOpen, formatUpdateSegment(latestKnownVersion, PACKAGE_VERSION ?? ''));
       const status = ctx.ui.theme.fg('accent', label);
       if (status !== lastStatus) {
         ctx.ui.setStatus('background-tasks', status);
@@ -551,6 +594,11 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
   }
 
   pi.on('session_start', async (_event, ctx) => {
+    scheduleGeneration++;
+    scheduleCount = undefined;
+    scheduleAt = 0;
+    try { displaySettings = readDisplaySettings(displayPath()); }
+    catch (error) { if (ctx.hasUI) ctx.ui.notify(`Could not load background display settings: ${String(error)}`, 'error'); }
     lastUi = undefined;
     installExecutionHook();
     const taskCtx = backgroundTaskContext(ctx);
@@ -596,7 +644,9 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
     if (statusInterval) clearInterval(statusInterval);
     let discovering = false;
     let discoveryAt = 0;
+    refreshScheduleCount(true);
     statusInterval = setInterval(() => {
+      refreshScheduleCount();
       updateUi();
       if (!discovering && currentCtx && Date.now() - discoveryAt >= 5000) {
         discovering = true; discoveryAt = Date.now();
@@ -611,6 +661,8 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
   });
 
   pi.on('session_shutdown', async (event, ctx) => {
+    scheduleGeneration++;
+    scheduleCount = undefined;
     releaseExecutionHook?.();
     releaseExecutionHook = undefined;
     releaseReadyHook?.();
@@ -658,7 +710,12 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
     if ('isAgent' in params && params.isAgent === true) throw new Error('Schedules support ordinary shell only');
     const request = {action:params.action, scheduleId:params.scheduleId, cron:params.cron, timezone:params.timezone,
       ...(params.action === 'create' ? {launch:{cwd:ctx.cwd, name:params.name ?? 'Scheduled command', command:params.command ?? '', shell:process.env['SHELL'] ?? '/bin/sh', args:['-c',params.command ?? ''], timeoutSeconds:params.timeoutSeconds ?? 0,maxOutputBytes:20971520}} : {})};
-    return registry.schedule(backgroundTaskContext(ctx), request as Parameters<typeof registry.schedule>[1]);
+    const result = await registry.schedule(backgroundTaskContext(ctx), request as Parameters<typeof registry.schedule>[1]);
+    scheduleGeneration++;
+    scheduleCount = undefined;
+    scheduleAt = 0;
+    refreshScheduleCount(true);
+    return result;
   };
   pi.registerTool({name:'bg_schedule',label:'Background Schedules',description:'Manage durable ordinary shell schedules. Five-field cron; UTC default; skip overlap; failure-only notifications without automatic turns. No agents.',parameters:scheduleParams,
     renderCall(args) { return new Text(`bg_schedule ${sanitizeDisplay(args.action ?? '')} ${sanitizeDisplay(args.scheduleId ?? args.name ?? '')}`, 0, 0); },

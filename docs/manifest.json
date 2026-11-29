@@ -83,13 +83,15 @@
       "state": "stale-authored-prose"
     },
     {
-      "authored_body_sha256": "sha256:18177ab77caab63ce5edbc5a52fb6668da4d21572900fd03770dddee986e1e71",
+      "authored_body_sha256": "sha256:9809c59b5254f53d97683ff3a41d803206e2c79664901e2f8ced23d8523c8392",
       "covers_sources": [
         "extensions/background-tasks.ts",
         "src/core/completion-receipt.ts",
         "src/core/update-check.ts",
         "src/extension.ts",
         "src/ui/background-tasks-manager.ts",
+        "src/ui/display-settings.ts",
+        "src/ui/footer-display.ts",
         "src/ui/log-search.ts",
         "src/ui/sanitize-display.ts",
         "src/ui/schedule-presentation.ts"
@@ -241,6 +243,17 @@
       ],
       "mode": "mixed",
       "rel": "docs/commands/bg-clear.md",
+      "review_policy": "contract",
+      "stability": "stable"
+    },
+    "commands/bg-display": {
+      "audience": "user",
+      "covers_sources": [],
+      "covers_surfaces": [
+        "command:bg-display"
+      ],
+      "mode": "authored",
+      "rel": "docs/commands/bg-display.md",
       "review_policy": "contract",
       "stability": "stable"
     },
@@ -484,6 +497,8 @@
         "src/core/update-check.ts",
         "src/extension.ts",
         "src/ui/background-tasks-manager.ts",
+        "src/ui/display-settings.ts",
+        "src/ui/footer-display.ts",
         "src/ui/log-search.ts",
         "src/ui/sanitize-display.ts",
         "src/ui/schedule-presentation.ts"
@@ -739,6 +754,7 @@
   "public_surface_ids": [
     "command:bg",
     "command:bg-clear",
+    "command:bg-display",
     "command:bg-tasks",
     "command:bg-update",
     "command:bg_forget",
@@ -767,35 +783,42 @@
         "id": "command:bg",
         "kind": "command",
         "name": "bg",
-        "source": "src/extension.ts:676"
+        "source": "src/extension.ts:733"
       },
       {
         "description": "Forget one persistent remote task monitor by exact ID without stopping the task",
         "id": "command:bg_forget",
         "kind": "command",
         "name": "bg_forget",
-        "source": "src/extension.ts:718"
+        "source": "src/extension.ts:775"
       },
       {
         "description": "Clear finished background task footer notices",
         "id": "command:bg-clear",
         "kind": "command",
         "name": "bg-clear",
-        "source": "src/extension.ts:736"
+        "source": "src/extension.ts:793"
+      },
+      {
+        "description": "Choose footer categories: show|hide|only <comma-separated fields>, or reset",
+        "id": "command:bg-display",
+        "kind": "command",
+        "name": "bg-display",
+        "source": "src/extension.ts:351"
       },
       {
         "description": "Open the background task manager UI",
         "id": "command:bg-tasks",
         "kind": "command",
         "name": "bg-tasks",
-        "source": "src/extension.ts:710"
+        "source": "src/extension.ts:767"
       },
       {
         "description": "Show how to update pi-background-tasks to the latest published version",
         "id": "command:bg-update",
         "kind": "command",
         "name": "bg-update",
-        "source": "src/extension.ts:744"
+        "source": "src/extension.ts:801"
       },
       {
         "description": "Show or set Claude cache retention for this session (short, long, default)",
@@ -809,42 +832,42 @@
         "id": "command:jobs",
         "kind": "command",
         "name": "jobs",
-        "source": "src/extension.ts:782"
+        "source": "src/extension.ts:839"
       },
       {
         "description": "Stop a running background task: /kill <id>",
         "id": "command:kill",
         "kind": "command",
         "name": "kill",
-        "source": "src/extension.ts:826"
+        "source": "src/extension.ts:883"
       },
       {
         "description": "Show bounded output from a background task: /logs <id> [maxBytes]",
         "id": "command:logs",
         "kind": "command",
         "name": "logs",
-        "source": "src/extension.ts:795"
+        "source": "src/extension.ts:852"
       },
       {
         "description": "Manage schedules: /schedule <JSON bg_schedule arguments>",
         "id": "command:schedule",
         "kind": "command",
         "name": "schedule",
-        "source": "src/extension.ts:674"
+        "source": "src/extension.ts:731"
       },
       {
         "description": "List durable schedules in this session",
         "id": "command:schedules",
         "kind": "command",
         "name": "schedules",
-        "source": "src/extension.ts:673"
+        "source": "src/extension.ts:730"
       },
       {
         "description": "Open the Claude-like background task manager UI",
         "id": "command:tasks",
         "kind": "command",
         "name": "tasks",
-        "source": "src/extension.ts:702"
+        "source": "src/extension.ts:759"
       }
     ],
     "eventbus": [
@@ -872,7 +895,7 @@
         "id": "renderer:background-task-notification",
         "kind": "renderer",
         "name": "background-task-notification",
-        "source": "src/extension.ts:506"
+        "source": "src/extension.ts:549"
       }
     ],
     "shortcut": [
@@ -881,14 +904,14 @@
         "id": "shortcut:ctrl+alt+c",
         "kind": "shortcut",
         "name": "ctrl+alt+c",
-        "source": "src/extension.ts:774"
+        "source": "src/extension.ts:831"
       },
       {
         "description": "Open focused background task footer dock",
         "id": "shortcut:shift+down",
         "kind": "shortcut",
         "name": "shift+down",
-        "source": "src/extension.ts:767"
+        "source": "src/extension.ts:824"
       }
     ],
     "tool": [
@@ -914,7 +937,7 @@
           ],
           "type": "object"
         },
-        "source": "src/extension.ts:1119"
+        "source": "src/extension.ts:1176"
       },
       {
         "description": "Read bounded output from a background task for deliberate inspection; this is not a waiting primitive. Output is capped at 50.0KB for model safety and points to the full output file when truncated.",
@@ -954,7 +977,7 @@
           "required": [],
           "type": "object"
         },
-        "source": "src/extension.ts:1058"
+        "source": "src/extension.ts:1115"
       },
       {
         "description": "Start a named long-running shell command or attach a read-only Slurm monitor in the background and return immediately with a task ID and output path. By default, completed, failed, or killed terminal state is delivered automatically as <background-task-notification> and starts a follow-up agent turn; do not sleep or poll merely to wait. Output is written to .pi/tasks and model-visible logs are bounded to 50.0KB.",
@@ -1057,7 +1080,7 @@
           "required": [],
           "type": "object"
         },
-        "source": "src/extension.ts:859"
+        "source": "src/extension.ts:916"
       },
       {
         "description": "Opt-in evidence-oriented direct Pi spawn. Launches exactly one `pi --mode json` child, records raw Pi events/stderr, hashes prompt/report/output, observes OAuth through ModelRegistry, and emits a strict attestation sidecar only after successful completion.",
@@ -1118,7 +1141,7 @@
           ],
           "type": "object"
         },
-        "source": "src/extension.ts:962"
+        "source": "src/extension.ts:1019"
       },
       {
         "description": "Manage durable ordinary shell schedules. Five-field cron; UTC default; skip overlap; failure-only notifications without automatic turns. No agents.",
@@ -1166,7 +1189,7 @@
           ],
           "type": "object"
         },
-        "source": "src/extension.ts:663"
+        "source": "src/extension.ts:720"
       },
       {
         "description": "Inspect one background task or list all running/recent background tasks. This is a point-in-time inspection tool, not a waiting primitive.",
@@ -1190,7 +1213,7 @@
           "required": [],
           "type": "object"
         },
-        "source": "src/extension.ts:1027"
+        "source": "src/extension.ts:1084"
       }
     ],
     "workflow": []
@@ -1290,6 +1313,12 @@
     "src/ui/background-tasks-manager.ts": [
       "subsystems/host-ui-and-telemetry"
     ],
+    "src/ui/display-settings.ts": [
+      "subsystems/host-ui-and-telemetry"
+    ],
+    "src/ui/footer-display.ts": [
+      "subsystems/host-ui-and-telemetry"
+    ],
     "src/ui/log-search.ts": [
       "subsystems/host-ui-and-telemetry"
     ],
@@ -1306,6 +1335,9 @@
     ],
     "command:bg-clear": [
       "commands/bg-clear"
+    ],
+    "command:bg-display": [
+      "commands/bg-display"
     ],
     "command:bg-tasks": [
       "commands/task-manager"

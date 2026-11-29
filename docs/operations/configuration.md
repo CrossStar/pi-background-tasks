@@ -11,6 +11,10 @@ covers_sources: []
 
 This page lists operator-facing configuration found in source. It intentionally does not invent undocumented environment variables.
 
+## Footer display
+
+`/bg-display` manages boolean fields `running`, `schedules`, `failed`, `stopped`, and `done`, all visible by default. Preferences are saved atomically to `getAgentDir()/background-tasks-ui.json`, respecting `PI_CODING_AGENT_DIR`. This is local host configuration even when execution uses SSH. Malformed files produce errors and must be repaired before saving. See [bg-display](../commands/bg-display.md).
+
 ## Update check
 
 At `session_start`, the extension performs a one-shot, time-boxed npm latest-version lookup. Failures are offline-safe: the footer simply shows no update segment.

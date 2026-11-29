@@ -5,7 +5,7 @@ mode: authored
 review_policy: behavioral
 stability: stable
 covers_surfaces: []
-covers_sources: [extensions/background-tasks.ts, src/core/completion-receipt.ts, src/core/update-check.ts, src/extension.ts, src/ui/background-tasks-manager.ts, src/ui/log-search.ts, src/ui/sanitize-display.ts, src/ui/schedule-presentation.ts]
+covers_sources: [extensions/background-tasks.ts, src/core/completion-receipt.ts, src/core/update-check.ts, src/extension.ts, src/ui/background-tasks-manager.ts, src/ui/display-settings.ts, src/ui/footer-display.ts, src/ui/log-search.ts, src/ui/sanitize-display.ts, src/ui/schedule-presentation.ts]
 ---
 # Host UI and telemetry
 
@@ -34,16 +34,19 @@ The host emits `sydney-kit:bg-execution:v1` synchronously for each task admissio
 
 ## Footer status
 
+`/bg-display` controls visibility of running, schedules, failed, stopped and done counts. Preferences persist in the local Pi agent directory, separate from execution routing. Hidden counts do not change seen state, notifications or the task manager. Schedule definitions (including paused, excluding deleted) refresh every five seconds, on startup and after schedule operations. Pending or failed lookups omit the count; generation and route guards discard stale responses.
+
 The footer widget is updated on task changes and once per second while a session is active. The background-task entry remains visible: if there are no running tasks and no unseen finished tasks, it displays `bg idle · Shift↓` (or `focused` while the dock is open). An available update segment is appended. Footer text, manager titles and selected rows use the theme accent foreground without a background fill.
 
 When visible, the footer label includes counts in this order:
 
 1. running,
-2. failed,
+2. schedules (singular for one),
+3. failed,
 3. stopped (`killed`),
 4. done (`completed`),
 5. entry hint (`focused` while the dock is open, otherwise `Shift↓`),
-6. `/bg-clear` hint when there are unseen finished tasks **and the dock is closed**,
+6. `/bg-clear` hint when there are visible unseen finished tasks **and the dock is closed**,
 7. optional update segment.
 
 A finished badge is cleared when that task's detail view is opened, or when `/bg-clear` or its shortcut marks all currently unseen finished tasks as seen. Merely opening the list view or closing the dock does not clear badges.

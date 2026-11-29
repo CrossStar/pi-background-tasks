@@ -1,5 +1,5 @@
 import { cleanupServiceRoot } from '../helpers/service-cleanup.mjs';
-import type { TaskRecord, TaskList } from '../../src/persistent/client.js';
+import type { TaskRecord, TaskList, ScheduleResult } from '../../src/persistent/client.js';
 import type { PersistentRemoteStart } from '../../src/core/execution-backend.js';
 import { EventEmitter } from 'node:events';
 import { BG_EXECUTION_CHANNEL, BG_EXECUTION_HOOK_CHANNEL } from '../../src/core/execution-backend.js';
@@ -518,6 +518,106 @@ it('deduplicates footer ticks and refreshes dock and UI lifecycle changes', asyn
   }
 });
 
+it('counts paused schedules, refreshes periodically, and discards a deferred response after a route change', async () => {
+  const config = await mkdtemp(join(tmpdir(), 'pi-bg-footer-config-'));
+  roots.push(config);
+  const previous = process.env['PI_CODING_AGENT_DIR'];
+  process.env['PI_CODING_AGENT_DIR'] = config;
+  const eventBus = createEventBus();
+  let route = 'first';
+  const pending: Array<{ route: string; resolve: (result: ScheduleResult) => void }> = [];
+  const unsubscribe = eventBus.on(BG_EXECUTION_CHANNEL, (request: unknown) => {
+    assert.ok(isJsonObject(request));
+    const captured = route;
+    request['provider'] = {
+      id: captured, cwd: '/fake/footer',
+      spawn: () => { throw Error('unexpected spawn'); },
+      persistent: {
+        list: async () => Object.assign([], { diagnostics: [] }),
+        schedule: () => new Promise<ScheduleResult>(resolve => pending.push({ route: captured, resolve })),
+      },
+    };
+  });
+  const { session } = await harness({ eventBus });
+  const statuses: Array<string | undefined> = [];
+  const settle = () => new Promise(resolve => setTimeout(resolve, 30));
+  const records = (count: number): ScheduleResult => ({ diagnostics: [], records: Array.from({ length: count }, (_, index) => ({
+    id: String(index), ownerSession: 'fake', cwd: '/fake/footer', name: 'schedule', cron: '* * * * *', timezone: 'UTC',
+    paused: index === 0, nextTrigger: 0, runIndex: 0, failureStreak: 0, events: [], runs: [],
+  })) });
+  try {
+    session.extensionRunner.setUIContext(makeStatusUi(session.extensionRunner.getUIContext(), statuses, []));
+    await session.extensionRunner.emit({ type: 'session_start', reason: 'startup' });
+    await settle();
+    assert.equal(pending[0]?.route, 'first');
+    pending.shift()!.resolve(records(2));
+    await settle();
+    assert.match(statuses.at(-1) ?? '', /2 schedules/);
+    // The timer must discover mutations made outside this extension.
+    await new Promise(resolve => setTimeout(resolve, 6100));
+    assert.equal(pending.length, 1);
+    pending.shift()!.resolve(records(3));
+    await settle();
+    assert.match(statuses.at(-1) ?? '', /3 schedules/);
+    await session.extensionRunner.emit({ type: 'session_start', reason: 'reload' });
+    await settle();
+    const stale = pending.shift();
+    assert.ok(stale);
+    route = 'second';
+    await session.extensionRunner.emit({ type: 'session_start', reason: 'reload' });
+    stale.resolve(records(99));
+    await settle();
+    assert.ok(statuses.every(status => !status?.includes('99 schedules')));
+    assert.equal(pending[0]?.route, 'second');
+    pending.shift()!.resolve(records(1));
+    await settle();
+    assert.match(statuses.at(-1) ?? '', /1 schedule/);
+  } finally {
+    await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' });
+    session.dispose();
+    unsubscribe();
+    restoreEnvValue('PI_CODING_AGENT_DIR', previous);
+  }
+});
+
+it('persists hidden done and failed categories without removing tasks or unread notices', async () => {
+  const config = await mkdtemp(join(tmpdir(), 'pi-bg-display-config-'));
+  roots.push(config);
+  const previous = process.env['PI_CODING_AGENT_DIR'];
+  process.env['PI_CODING_AGENT_DIR'] = config;
+  const { session } = await harness();
+  const statuses: Array<string | undefined> = [];
+  session.extensionRunner.setUIContext(makeStatusUi(session.extensionRunner.getUIContext(), statuses, []));
+  try {
+    const ids: string[] = [];
+    for (const command of ['node -e "process.exit(0)"', 'node -e "process.exit(1)"']) {
+      const task = taskFromResult(await exec(session, 'bg_run', { command, isAgent: false, notifyOnCompletion: false, triggerOnCompletion: false }));
+      ids.push(task.id);
+      await wait(session, task.id);
+    }
+    await renderFooterViaJobs(session);
+    assert.match(statuses.at(-1) ?? '', /1 failed/);
+    assert.match(statuses.at(-1) ?? '', /1 done/);
+    const display = session.extensionRunner.getRegisteredCommands().find(cmd => cmd.invocationName === 'bg-display');
+    assert.ok(display);
+    await display.handler('hide failed,done', session.extensionRunner.createCommandContext());
+    assert.doesNotMatch(statuses.at(-1) ?? '', /1 failed|1 done/);
+    assert.ok(existsSync(join(config, 'background-tasks-ui.json')));
+    await session.extensionRunner.emit({ type: 'session_start', reason: 'reload' });
+    assert.doesNotMatch(statuses.at(-1) ?? '', /1 failed|1 done/);
+    const retained = tasksFromResult(await exec(session, 'bg_status', {})).map(task => task.id);
+    assert.ok(ids.every(id => retained.includes(id)));
+    await display.handler('show failed,done', session.extensionRunner.createCommandContext());
+    assert.match(statuses.at(-1) ?? '', /1 failed/);
+    assert.match(statuses.at(-1) ?? '', /1 done/);
+    assert.match(statuses.at(-1) ?? '', /\/bg-clear/);
+  } finally {
+    await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' });
+    session.dispose();
+    restoreEnvValue('PI_CODING_AGENT_DIR', previous);
+  }
+});
+
 const UPDATE_ENV_KEYS = ['PI_OFFLINE', 'PI_BG_DISABLE_UPDATE_CHECK', 'PI_BG_REGISTRY_URL'] as const;
 
 type EnvOverrides = Record<string, string>;
@@ -778,7 +878,7 @@ void describe('sdk', () => {
       assert.match(JSON.stringify(isAgentSchema), /LLM\/agent/);
       const cmds = session.extensionRunner.getRegisteredCommands().map((c) => c.invocationName);
       assert.deepEqual([...cmds].sort(), [
-        'bg', 'jobs', 'logs', 'kill', 'tasks', 'bg-tasks', 'bg-clear', 'bg-update', 'bg_forget', 'schedule', 'schedules',
+        'bg', 'jobs', 'logs', 'kill', 'tasks', 'bg-tasks', 'bg-clear', 'bg-display', 'bg-update', 'bg_forget', 'schedule', 'schedules',
       ].sort());
       assert.equal(cmds.includes('fusion'), false);
       assert.equal(cmds.includes('fusion-models'), false);

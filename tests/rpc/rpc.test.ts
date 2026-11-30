@@ -207,7 +207,12 @@ async function withRpc(
   const root = await mkdtemp(join(tmpdir(), 'pi-bg-rpc-'));
   const cwd = join(root, 'project');
   await mkdir(cwd, { recursive: true });
-  const rpc = new RPC(cwd, env);
+  const rpc = new RPC(cwd, {
+    // Footer preferences live in the agent directory; never inherit the user's
+    // hidden status categories (or other personal configuration) in RPC tests.
+    PI_CODING_AGENT_DIR: join(root, 'agent'),
+    ...env,
+  });
   try {
     await fn(rpc, cwd);
   } finally {

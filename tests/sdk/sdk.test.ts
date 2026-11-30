@@ -778,6 +778,65 @@ void describe('sdk', () => {
     }
   });
 
+  void it('bounds periodic discovery errors across recovery and obsolete completion', async (t) => {
+    const eventBus = createEventBus();
+    const { session } = await harness({ eventBus });
+    const notifications: UiNotification[] = [];
+    await session.bindExtensions({ uiContext: makeStatusUi(session.extensionRunner.getUIContext(), [], notifications) });
+    let failure = true;
+    let pending: (() => void) | undefined;
+    let defer = false;
+    const list = async () => {
+      if (defer) await new Promise<void>(resolve => { pending = resolve; });
+      if (failure) throw new Error(defer ? 'Obsolete discovery failure' : 'Invalid persistent background runtime bundle');
+      return Object.assign([], { diagnostics: [] }) as TaskList;
+    };
+    const unsubscribe = eventBus.on(BG_EXECUTION_CHANNEL, (request: unknown) => {
+      assert.ok(isJsonObject(request));
+      request['provider'] = { id: 'ssh:discovery-test', cwd: '/remote', spawn: list, persistent: { list, start: list, get: list, cancel: list, logs: list } };
+    });
+    // Keep real I/O timers; advance the discovery clock and invoke only its status timer.
+    let tick: (() => void) | undefined;
+    const originalInterval = globalThis.setInterval;
+    t.mock.method(globalThis, 'setInterval', (callback: () => void, delay: number) => {
+      if (delay === 1000) tick = callback;
+      return originalInterval(callback, delay);
+    });
+    await session.extensionRunner.emit({ type: 'session_start', reason: 'startup' });
+    notifications.length = 0;
+    let now = Date.now();
+    t.mock.method(Date, 'now', () => now);
+    const run = async () => {
+      now += 6000;
+      assert.ok(tick);
+      tick();
+      await new Promise(resolve => setTimeout(resolve, 150));
+    };
+    const errors = () => notifications.filter(item => item.message.startsWith('Scheduled task discovery failed:'));
+    try {
+      await run(); await run();
+      assert.equal(errors().length, 1);
+      failure = false;
+      await run();
+      failure = true;
+      await run();
+      assert.equal(errors().length, 2);
+      defer = true;
+      failure = true;
+      await run();
+      assert.ok(pending);
+      await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'reload' });
+      pending();
+      for (let i = 0; i < 30; i++) await new Promise(resolve => setImmediate(resolve));
+      assert.equal(errors().length, 2);
+    } finally {
+      unsubscribe();
+      await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' });
+      session.dispose();
+      t.mock.restoreAll();
+    }
+  });
+
   void it('deduplicates remote restore diagnostics without printing Error stacks', async () => {
     const eventBus = createEventBus();
     const { session } = await harness({ eventBus });

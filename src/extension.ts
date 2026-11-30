@@ -255,6 +255,17 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
   let releaseReadyHook: (() => void) | undefined;
   let restoreHookGeneration = 0;
   let lastRestoreError: string | undefined;
+  let discoveryGeneration = 0;
+  let lastDiscoveryError: string | undefined;
+  let discoveryRoute: string | undefined;
+  function resetDiscovery(): void {
+    discoveryGeneration++;
+    lastDiscoveryError = undefined;
+    discoveryRoute = undefined;
+  }
+  function discoveryKey(ctx: ExtensionContext): string | undefined {
+    try { return routeKey(ctx); } catch { return undefined; }
+  }
   const installExecutionHook = () => {
     releaseReadyHook?.();
     const generation = ++restoreHookGeneration;
@@ -594,6 +605,7 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
   }
 
   pi.on('session_start', async (_event, ctx) => {
+    resetDiscovery();
     scheduleGeneration++;
     scheduleCount = undefined;
     scheduleAt = 0;
@@ -650,9 +662,29 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
       updateUi();
       if (!discovering && currentCtx && Date.now() - discoveryAt >= 5000) {
         discovering = true; discoveryAt = Date.now();
-        const context = backgroundTaskContext(currentCtx);
+        const owner = currentCtx;
+        const key = discoveryKey(owner);
+        if (key !== undefined && key !== discoveryRoute) {
+          discoveryRoute = key;
+          lastDiscoveryError = undefined;
+          discoveryGeneration++;
+        }
+        const generation = discoveryGeneration;
+        const context = backgroundTaskContext(owner);
+        const isCurrent = () => generation === discoveryGeneration && currentCtx === owner
+          && discoveryKey(owner) === key;
         void Promise.all([registry.restoreDurableTasks(context), registry.restoreRemoteTasks(context)])
-          .catch(error => console.error('Scheduled task discovery failed:', String(error)))
+          .then(() => { if (isCurrent()) lastDiscoveryError = undefined; })
+          .catch(error => {
+            if (!isCurrent()) return;
+            const message = sanitizeDisplay(error instanceof Error ? error.message : String(error))
+              .replace(/[\r\n]+/gu, ' ').slice(0, 2048);
+            if (message === lastDiscoveryError) return;
+            lastDiscoveryError = message;
+            const text = `Scheduled task discovery failed: ${message}`;
+            if (owner.hasUI) owner.ui.notify(text, 'error');
+            else console.error(text);
+          })
           .finally(() => { discovering = false; });
       }
     }, STATUS_INTERVAL_MS);
@@ -661,6 +693,8 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
   });
 
   pi.on('session_shutdown', async (event, ctx) => {
+    resetDiscovery();
+    restoreHookGeneration++;
     scheduleGeneration++;
     scheduleCount = undefined;
     releaseExecutionHook?.();

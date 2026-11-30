@@ -30,17 +30,17 @@ This generated registry lists production environment-variable references, runtim
 | `PI_API_KEY` | remove | `src/core/attested-pi-run.ts:135` |
 | `PI_AUTH_FILE` | remove | `src/core/attested-pi-run.ts:135` |
 | `PI_BG_DISABLE_PI_TELEMETRY` | read | `src/core/registry.ts:212` |
-| `PI_BG_DISABLE_UPDATE_CHECK` | read | `src/extension.ts:578` |
+| `PI_BG_DISABLE_UPDATE_CHECK` | read | `src/extension.ts:589` |
 | `PI_BG_MAX_OUTPUT_BYTES` | read | `src/core/registry.ts:72` |
-| `PI_BG_REGISTRY_URL` | read | `src/extension.ts:587` |
+| `PI_BG_REGISTRY_URL` | read | `src/extension.ts:598` |
 | `PI_BG_SHELL` | read | `src/core/common.ts:669` |
 | `PI_BG_SHELL_PATH` | read | `src/core/common.ts:670` |
 | `PI_BG_SOURCE_HEAD_BYTES` | read | `src/core/remote-persistent.ts:79` |
 | `PI_BG_SOURCE_TAIL_BYTES` | read | `src/core/remote-persistent.ts:78` |
 | `PI_CACHE_RETENTION` | read | `src/core/anthropic-attribution.ts:587` |
-| `PI_OFFLINE` | read | `src/extension.ts:579` |
+| `PI_OFFLINE` | read | `src/extension.ts:590` |
 | `PIPELINE_ANTHROPIC_ATTRIBUTION_AUDIT_PATH` | read | `src/core/anthropic-attribution.ts:1013` |
-| `SHELL` | read | `src/core/common.ts:665`<br>`src/extension.ts:712` |
+| `SHELL` | read | `src/core/common.ts:665`<br>`src/extension.ts:746` |
 | `SystemRoot` | read | `src/core/windows-taskkill.ts:96` |
 | `WINDIR` | read | `src/core/windows-taskkill.ts:101` |
 

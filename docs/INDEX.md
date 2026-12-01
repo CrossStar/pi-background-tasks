@@ -96,6 +96,7 @@ Generated navigation for every package-local documentation page. This index inte
 | `command:bg` | [commands/bg](./commands/bg.md) |
 | `command:bg-clear` | [commands/bg-clear](./commands/bg-clear.md) |
 | `command:bg-display` | [commands/bg-display](./commands/bg-display.md) |
+| `command:bg-scheduler` | [subsystems/host-ui-and-telemetry](./subsystems/host-ui-and-telemetry.md) |
 | `command:bg-tasks` | [commands/task-manager](./commands/task-manager.md) |
 | `command:bg-update` | [commands/bg-update](./commands/bg-update.md) |
 | `command:bg_forget` | [commands/bg-forget](./commands/bg-forget.md) |
@@ -121,26 +122,27 @@ Generated navigation for every package-local documentation page. This index inte
 
 | Kind | Name | ID | Provenance |
 | --- | --- | --- | --- |
-| command | `bg` | `command:bg` | `src/extension.ts:767` |
-| command | `bg_forget` | `command:bg_forget` | `src/extension.ts:809` |
-| command | `bg-clear` | `command:bg-clear` | `src/extension.ts:827` |
-| command | `bg-display` | `command:bg-display` | `src/extension.ts:362` |
-| command | `bg-tasks` | `command:bg-tasks` | `src/extension.ts:801` |
-| command | `bg-update` | `command:bg-update` | `src/extension.ts:835` |
+| command | `bg` | `command:bg` | `src/extension.ts:795` |
+| command | `bg_forget` | `command:bg_forget` | `src/extension.ts:837` |
+| command | `bg-clear` | `command:bg-clear` | `src/extension.ts:855` |
+| command | `bg-display` | `command:bg-display` | `src/extension.ts:387` |
+| command | `bg-scheduler` | `command:bg-scheduler` | `src/extension.ts:366` |
+| command | `bg-tasks` | `command:bg-tasks` | `src/extension.ts:829` |
+| command | `bg-update` | `command:bg-update` | `src/extension.ts:863` |
 | command | `claude-cache` | `command:claude-cache` | `src/core/anthropic-attribution.ts:1928` |
-| command | `jobs` | `command:jobs` | `src/extension.ts:873` |
-| command | `kill` | `command:kill` | `src/extension.ts:917` |
-| command | `logs` | `command:logs` | `src/extension.ts:886` |
-| command | `schedule` | `command:schedule` | `src/extension.ts:765` |
-| command | `schedules` | `command:schedules` | `src/extension.ts:764` |
-| command | `tasks` | `command:tasks` | `src/extension.ts:793` |
-| tool | `bg_kill` | `tool:bg_kill` | `src/extension.ts:1210` |
-| tool | `bg_logs` | `tool:bg_logs` | `src/extension.ts:1149` |
-| tool | `bg_run` | `tool:bg_run` | `src/extension.ts:950` |
-| tool | `bg_run_pi_attested` | `tool:bg_run_pi_attested` | `src/extension.ts:1053` |
-| tool | `bg_schedule` | `tool:bg_schedule` | `src/extension.ts:754` |
-| tool | `bg_status` | `tool:bg_status` | `src/extension.ts:1118` |
-| shortcut | `ctrl+alt+c` | `shortcut:ctrl+alt+c` | `src/extension.ts:865` |
-| shortcut | `shift+down` | `shortcut:shift+down` | `src/extension.ts:858` |
-| renderer | `background-task-notification` | `renderer:background-task-notification` | `src/extension.ts:560` |
+| command | `jobs` | `command:jobs` | `src/extension.ts:901` |
+| command | `kill` | `command:kill` | `src/extension.ts:945` |
+| command | `logs` | `command:logs` | `src/extension.ts:914` |
+| command | `schedule` | `command:schedule` | `src/extension.ts:793` |
+| command | `schedules` | `command:schedules` | `src/extension.ts:792` |
+| command | `tasks` | `command:tasks` | `src/extension.ts:821` |
+| tool | `bg_kill` | `tool:bg_kill` | `src/extension.ts:1238` |
+| tool | `bg_logs` | `tool:bg_logs` | `src/extension.ts:1177` |
+| tool | `bg_run` | `tool:bg_run` | `src/extension.ts:978` |
+| tool | `bg_run_pi_attested` | `tool:bg_run_pi_attested` | `src/extension.ts:1081` |
+| tool | `bg_schedule` | `tool:bg_schedule` | `src/extension.ts:782` |
+| tool | `bg_status` | `tool:bg_status` | `src/extension.ts:1146` |
+| shortcut | `ctrl+alt+c` | `shortcut:ctrl+alt+c` | `src/extension.ts:893` |
+| shortcut | `shift+down` | `shortcut:shift+down` | `src/extension.ts:886` |
+| renderer | `background-task-notification` | `renderer:background-task-notification` | `src/extension.ts:585` |
 | eventbus | `background-task-v1` | `eventbus:background-task-v1` | `src/core/extension-api.ts` |

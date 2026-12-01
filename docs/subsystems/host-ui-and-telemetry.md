@@ -4,8 +4,8 @@ audience: maintainer
 mode: authored
 review_policy: behavioral
 stability: stable
-covers_surfaces: []
-covers_sources: [extensions/background-tasks.ts, src/core/completion-receipt.ts, src/core/update-check.ts, src/extension.ts, src/ui/background-tasks-manager.ts, src/ui/display-settings.ts, src/ui/footer-display.ts, src/ui/log-search.ts, src/ui/sanitize-display.ts, src/ui/schedule-presentation.ts]
+covers_surfaces: [command:bg-scheduler]
+covers_sources: [extensions/background-tasks.ts, src/core/completion-receipt.ts, src/core/update-check.ts, src/extension.ts, src/ui/background-tasks-manager.ts, src/ui/display-settings.ts, src/ui/footer-display.ts, src/ui/log-search.ts, src/ui/sanitize-display.ts, src/ui/schedule-presentation.ts, src/ui/scheduler-settings.ts]
 ---
 # Host UI and telemetry
 
@@ -112,3 +112,7 @@ On quit or session replacement (`new`, `resume`, `fork`), the extension stops se
 ## Source ownership/reference
 
 Primary source ownership for this document is `extensions/background-tasks.ts`, `src/extension.ts`, `src/core/update-check.ts`, and `src/ui/background-tasks-manager.ts`.
+
+## Scheduler integration switch
+
+`/bg-scheduler on|off|status` persists `{ "enabled": boolean }` in the local agent directory file `background-tasks-scheduler.json`. Missing configuration defaults to enabled. Session start and reload read it. Off hides the schedule count, disables scheduler count polling and periodic discovery, and rejects `bg_schedule`, `/schedule`, and `/schedules` without provider calls. It preserves definitions and existing daemon jobs; ordinary task polling and session startup restoration continue. Switching invalidates stale count and discovery reports. This is separate from `/bg-display`.

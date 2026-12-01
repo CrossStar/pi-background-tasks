@@ -937,7 +937,7 @@ void describe('sdk', () => {
       assert.match(JSON.stringify(isAgentSchema), /LLM\/agent/);
       const cmds = session.extensionRunner.getRegisteredCommands().map((c) => c.invocationName);
       assert.deepEqual([...cmds].sort(), [
-        'bg', 'jobs', 'logs', 'kill', 'tasks', 'bg-tasks', 'bg-clear', 'bg-display', 'bg-update', 'bg_forget', 'schedule', 'schedules',
+        'bg', 'jobs', 'logs', 'kill', 'tasks', 'bg-tasks', 'bg-clear', 'bg-display', 'bg-scheduler', 'bg-update', 'bg_forget', 'schedule', 'schedules',
       ].sort());
       assert.equal(cmds.includes('fusion'), false);
       assert.equal(cmds.includes('fusion-models'), false);
@@ -2203,4 +2203,36 @@ console.log(JSON.stringify({ type: "message_end", message: secondMessage }));
     assert.equal(failure.threw, false);
     assert.doesNotMatch(failure.status ?? '', /bg-update/);
   });
+});
+
+it('disabled scheduler avoids idle provider queries and leaves ordinary tasks working', async () => {
+  const config = await mkdtemp(join(tmpdir(), 'pi-bg-scheduler-'));
+  roots.push(config);
+  const previous = process.env['PI_CODING_AGENT_DIR'];
+  process.env['PI_CODING_AGENT_DIR'] = config;
+  const eventBus = createEventBus();
+  let queries = 0;
+  const unsubscribe = eventBus.on(BG_EXECUTION_CHANNEL, () => { queries++; });
+  const { session } = await harness({ eventBus });
+  try {
+    const command = session.extensionRunner.getRegisteredCommands().find(cmd => cmd.invocationName === 'bg-scheduler');
+    assert.ok(command);
+    await command.handler('off', session.extensionRunner.createCommandContext());
+    await session.extensionRunner.emit({ type: 'session_start', reason: 'reload' });
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const baseline = queries;
+    await new Promise(resolve => setTimeout(resolve, 6100));
+    assert.equal(queries, baseline);
+    await assert.rejects(() => exec(session, 'bg_schedule', { action: 'list' }), /Local scheduler integration is disabled/);
+    for (const name of ['schedule', 'schedules']) {
+      const cmd = session.extensionRunner.getRegisteredCommands().find(cmd => cmd.invocationName === name)!;
+      await cmd.handler('', session.extensionRunner.createCommandContext());
+    }
+    assert.equal(queries, baseline);
+    const task = taskFromResult(await exec(session, 'bg_run', {command: 'printf working', isAgent: false, notifyOnCompletion: false, triggerOnCompletion: false}));
+    await wait(session, task.id);
+  } finally {
+    await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' });
+    session.dispose(); unsubscribe(); restoreEnvValue('PI_CODING_AGENT_DIR', previous);
+  }
 });

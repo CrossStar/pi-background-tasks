@@ -1,3 +1,4 @@
+import { readSchedulerSettings, writeSchedulerSettings } from './ui/scheduler-settings.ts';
 import { join } from 'node:path';
 import { defaultDisplaySettings, displayFields, formatFooter, parseDisplayCommand } from './ui/footer-display.ts';
 import { readDisplaySettings, writeDisplaySettings } from './ui/display-settings.ts';
@@ -328,6 +329,9 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
 
   let displaySettings = { ...defaultDisplaySettings };
   const displayPath = () => join(getAgentDir(), 'background-tasks-ui.json');
+  const schedulerPath = () => join(getAgentDir(), 'background-tasks-scheduler.json');
+  let schedulerEnabled = true;
+  const schedulerDisabled = 'Local scheduler integration is disabled. Existing remote schedules continue unchanged. Use /bg-scheduler on to enable.';
   let scheduleCount: number | undefined;
   let scheduleRoute = '';
   let scheduleGeneration = 0;
@@ -339,7 +343,7 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
   }
   function refreshScheduleCount(force = false): void {
     const ctx = currentCtx;
-    if (!ctx) return;
+    if (!ctx || !schedulerEnabled) return;
     let key: string;
     try { key = routeKey(ctx); } catch { scheduleCount = undefined; return; }
     if (key !== scheduleRoute) { scheduleRoute = key; scheduleCount = undefined; scheduleGeneration++; scheduleAt = 0; }
@@ -358,6 +362,27 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
         updateUi();
       });
   }
+
+  pi.registerCommand('bg-scheduler', {
+    description: 'Enable or disable local scheduler integration: on|off|status',
+    handler: async (args, ctx) => {
+      const action = args.trim() || 'status';
+      if (!['on', 'off', 'status'].includes(action)) { ctx.ui.notify('Usage: /bg-scheduler on|off|status', 'error'); return; }
+      try {
+        if (action !== 'status') {
+          const enabled = action === 'on';
+          writeSchedulerSettings(schedulerPath(), { enabled });
+          schedulerEnabled = enabled;
+          scheduleGeneration++;
+          scheduleCount = undefined;
+          scheduleAt = 0;
+          resetDiscovery();
+          updateUi();
+        }
+        ctx.ui.notify(schedulerEnabled ? 'Local scheduler integration is enabled.' : schedulerDisabled, 'info');
+      } catch (error) { ctx.ui.notify(String(error), 'error'); }
+    },
+  });
 
   pi.registerCommand('bg-display', {
     description: 'Choose footer categories: show|hide|only <comma-separated fields>, or reset',
@@ -417,7 +442,7 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
         lastStatus = undefined;
       }
       try {
-        if (routeKey(ctx) !== scheduleRoute) { scheduleCount = undefined; scheduleAt = 0; }
+        if (schedulerEnabled && routeKey(ctx) !== scheduleRoute) { scheduleCount = undefined; scheduleAt = 0; }
       } catch { scheduleCount = undefined; }
       const allTasks = registry.allTasks();
       const running = allTasks.filter((task) => task.status === 'running');
@@ -430,7 +455,7 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
       const unseenDone = allTasks.filter(
         (task) => task.status === 'completed' && !seenTaskIds.has(task.id),
       );
-      const label = formatFooter({ running: running.length, schedules: scheduleCount, failed: unseenFailed.length, stopped: unseenStopped.length, done: unseenDone.length }, displaySettings, dockOpen, formatUpdateSegment(latestKnownVersion, PACKAGE_VERSION ?? ''));
+      const label = formatFooter({ running: running.length, schedules: schedulerEnabled ? scheduleCount : undefined, failed: unseenFailed.length, stopped: unseenStopped.length, done: unseenDone.length }, displaySettings, dockOpen, formatUpdateSegment(latestKnownVersion, PACKAGE_VERSION ?? ''));
       const status = ctx.ui.theme.fg('accent', label);
       if (status !== lastStatus) {
         ctx.ui.setStatus('background-tasks', status);
@@ -609,6 +634,8 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
     scheduleGeneration++;
     scheduleCount = undefined;
     scheduleAt = 0;
+    try { schedulerEnabled = readSchedulerSettings(schedulerPath()).enabled; }
+    catch (error) { schedulerEnabled = false; if (ctx.hasUI) ctx.ui.notify(String(error), 'error'); }
     try { displaySettings = readDisplaySettings(displayPath()); }
     catch (error) { if (ctx.hasUI) ctx.ui.notify(`Could not load background display settings: ${String(error)}`, 'error'); }
     lastUi = undefined;
@@ -660,7 +687,7 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
     statusInterval = setInterval(() => {
       refreshScheduleCount();
       updateUi();
-      if (!discovering && currentCtx && Date.now() - discoveryAt >= 5000) {
+      if (schedulerEnabled && !discovering && currentCtx && Date.now() - discoveryAt >= 5000) {
         discovering = true; discoveryAt = Date.now();
         const owner = currentCtx;
         const key = discoveryKey(owner);
@@ -741,6 +768,7 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
   });
 
   const schedule = async (params: {action:string; scheduleId?:string; cron?:string; timezone?:string; command?:string; name?:string; timeoutSeconds?:number}, ctx: ExtensionContext) => {
+    if (!schedulerEnabled) throw new Error(schedulerDisabled);
     if ('isAgent' in params && params.isAgent === true) throw new Error('Schedules support ordinary shell only');
     const request = {action:params.action, scheduleId:params.scheduleId, cron:params.cron, timezone:params.timezone,
       ...(params.action === 'create' ? {launch:{cwd:ctx.cwd, name:params.name ?? 'Scheduled command', command:params.command ?? '', shell:process.env['SHELL'] ?? '/bin/sh', args:['-c',params.command ?? ''], timeoutSeconds:params.timeoutSeconds ?? 0,maxOutputBytes:20971520}} : {})};
@@ -762,7 +790,7 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
     await ctx.ui.custom<void>((tui, theme, keys, done) => createScheduleView(text, tui, theme, keys, done));
   };
   pi.registerCommand('schedules',{description:'List durable schedules in this session',handler:async (_args,ctx)=>{try {await showSchedules(await schedule({action:'list'},ctx),ctx);} catch(e){ctx.ui.notify(String(e),'error');}}});
-  pi.registerCommand('schedule',{description:'Manage schedules: /schedule <JSON bg_schedule arguments>',handler:async (args,ctx)=>{try {await showSchedules(await schedule(JSON.parse(args),ctx),ctx);} catch(e){ctx.ui.notify(String(e),'error');}}});
+  pi.registerCommand('schedule',{description:'Manage schedules: /schedule <JSON bg_schedule arguments>',handler:async (args,ctx)=>{try {if (!schedulerEnabled) throw new Error(schedulerDisabled); await showSchedules(await schedule(JSON.parse(args),ctx),ctx);} catch(e){ctx.ui.notify(String(e),'error');}}});
 
   pi.registerCommand('bg', {
     description:

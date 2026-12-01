@@ -14,8 +14,8 @@ This authored section defines the boundary: documentation facts are extracted fr
 <!-- pi-docs:begin name="docs-freshness-gate" generator="scripts/docs/generate.mjs" -->
 - Canonical package version: `2.8.0`
 - Governed markdown docs: 43
-- Public surfaces extracted: 23
-- Governed production sources: 36
+- Public surfaces extracted: 24
+- Governed production sources: 37
 - Tool contracts extracted: 6
 - Schema IDs extracted: 7
 - Environment variable references extracted: 27

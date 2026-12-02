@@ -1,3 +1,4 @@
+import type { BackgroundTaskRegistry } from '../../src/core/registry.ts';
 import { cleanupServiceRoot } from '../helpers/service-cleanup.mjs';
 import type { TaskRecord, TaskList, ScheduleResult } from '../../src/persistent/client.js';
 import type { PersistentRemoteStart } from '../../src/core/execution-backend.js';
@@ -908,6 +909,89 @@ void describe('sdk', () => {
       const probe = { available: false };
       eventBus.emit(BG_EXECUTION_HOOK_CHANNEL, probe);
       assert.equal(probe.available, false);
+      session.dispose();
+    }
+  });
+
+  void it('formats only effective digest sources in bg_logs, preserving shell and file bytes', async () => {
+    const { session } = await harness();
+    let registry: BackgroundTaskRegistry | undefined;
+    let originalResolve: BackgroundTaskRegistry['resolveTask'] | undefined;
+    let originalLogs: BackgroundTaskRegistry['getTaskLogs'] | undefined;
+    await session.extensionRunner.emit({type: 'session_start', reason: 'startup'});
+    const notice = '\n\n[Full output: [31mtrainer.log]';
+    const raw = '[trainer.log] [trainer.log] 12:34:56 [validation] generated 2/4' + notice;
+    try {
+      const task = taskFromResult(await exec(session, 'bg_run', {command: 'true', isAgent: false,
+        notifyOnCompletion: false, triggerOnCompletion: false}));
+      const store = (process as NodeJS.Process & { [key: symbol]: {registries: Map<string, BackgroundTaskRegistry>} | undefined })[Symbol.for('pi-background-tasks.process-registry.v2')];
+      assert.ok(store);
+      registry = [...store.registries.values()].find(candidate => candidate.allTasks().some(found => found.id === task.id));
+      assert.ok(registry);
+      originalResolve = registry.resolveTask;
+      originalLogs = registry.getTaskLogs;
+      const resolve = originalResolve;
+      const readLogs = originalLogs;
+      let digest = true;
+      registry.resolveTask = function(id) {
+        const found = resolve.call(this, id);
+        return {...found, sources: [
+          ...(digest ? [{id: 'digest', label: 'digest', kind: 'digest' as const, location: 'local' as const, path: found.outputPath}] : []),
+          {id: 'file-0', label: 'trainer.log', kind: 'file' as const, location: 'local' as const, path: found.outputPath},
+        ]};
+      };
+      registry.getTaskLogs = async function(found, maxBytes, tail) {
+        const result = await readLogs.call(this, found, maxBytes, tail);
+        return {...result, text: raw};
+      };
+      assert.match(resultText(await exec(session, 'bg_logs', {taskId: task.id})), /评估\]? 2 \/ 4 50.00%/);
+      const explicitDigest = resultText(await exec(session, 'bg_logs', {taskId: task.id, source: 'digest'}));
+      assert.match(explicitDigest, /评估/);
+      assert.ok(explicitDigest.includes(notice), 'registry metadata must remain unchanged');
+      assert.ok(resultText(await exec(session, 'bg_logs', {taskId: task.id, source: 'file-0'})).startsWith(raw + '\n\nLogs for '));
+      digest = false;
+      assert.ok(resultText(await exec(session, 'bg_logs', {taskId: task.id})).startsWith(raw + '\n\nLogs for '));
+    } finally {
+      if (registry && originalResolve && originalLogs) { registry.resolveTask = originalResolve; registry.getTaskLogs = originalLogs; }
+      await session.extensionRunner.emit({type: 'session_shutdown', reason: 'quit'});
+      session.dispose();
+    }
+  });
+
+  void it('discovers shell file sources and rejects paths with actionable IDs', async () => {
+    const { session } = await harness();
+    try {
+      const run = await exec(session, 'bg_run', { command: 'printf shell-output', isAgent: false,
+        logs: { files: ['trainer.log'] }, notifyOnCompletion: false, triggerOnCompletion: false });
+      const task = taskFromResult(run);
+      for (const text of [resultText(run), resultText(await exec(session, 'bg_status', { taskId: task.id })), resultText(await exec(session, 'bg_logs', {taskId: task.id}))]) {
+        assert.match(text, /default view is primary command output/);
+        assert.match(text, /file-0: .*trainer.log/);
+        assert.ok(text.includes(JSON.stringify({taskId: task.id, source: 'file-0'})));
+        assert.match(text, /m merges sources/);
+      }
+      await assert.rejects(() => exec(session, 'bg_logs', {taskId: task.id, source: 'trainer.log'}),
+        /source ID, not a path[\s\S]*file-0: .*trainer.log/);
+    } finally {
+      await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' });
+      session.dispose();
+    }
+  });
+
+  void it('explains Slurm allocation state and monitor digest defaults', async () => {
+    const { session } = await harness();
+    try {
+      const run = await exec(session, 'bg_run', {kind: 'slurm', attach: {jobId: '4242'}, localSlurm: true,
+        notifyOnCompletion: false, triggerOnCompletion: false});
+      const task = taskFromResult(run);
+      for (const text of [resultText(run), resultText(await exec(session, 'bg_status', {taskId: task.id}))]) {
+        assert.match(text, /default view is monitor (digest|output)/);
+        assert.match(text, /does not imply evaluation is running/);
+        assert.match(text, /shell executor exit notification remains authoritative/);
+      }
+      await exec(session, 'bg_kill', {taskId: task.id});
+    } finally {
+      await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' });
       session.dispose();
     }
   });

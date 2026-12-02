@@ -12,8 +12,8 @@ covers_sources: []
 <!-- pi-docs:begin name="shortcut-contracts" generator="scripts/docs/generate.mjs" -->
 | Shortcut | Description | Provenance |
 | --- | --- | --- |
-| `ctrl+alt+c` | Clear finished background task footer notices (terminal-dependent fallback for /bg-clear) | `src/extension.ts:899` |
-| `shift+down` | Open focused background task footer dock | `src/extension.ts:892` |
+| `ctrl+alt+c` | Clear finished background task footer notices (terminal-dependent fallback for /bg-clear) | `src/extension.ts:920` |
+| `shift+down` | Open focused background task footer dock | `src/extension.ts:913` |
 <!-- pi-docs:end name="shortcut-contracts" -->
 
 ## Registered shortcuts

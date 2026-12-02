@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { Theme, type ThemeColor } from '@earendil-works/pi-coding-agent';
@@ -660,6 +660,27 @@ void describe('BackgroundTasksManager component', () => {
     } finally {
       hf.instance.dispose();
     }
+  });
+
+  void it('formats existing digest reads while keeping source files and raw source view intact', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'bg-digest-ui-'));
+    const digest = join(root, 'digest');
+    const raw = '[trainer.log] [36m(StopLogitsTaskRunner pid=1708162)[0m 23:33:49 [validation] generated 1600/51713\n';
+    await writeFile(digest, raw);
+    const t = task({ outputAbsPath: digest, sources: [
+      { id: 'digest', label: 'digest', kind: 'digest', location: 'local', path: digest },
+      { id: 'original', label: 'original', kind: 'file', location: 'local', path: digest },
+    ] });
+    const h = manager({}, [t]);
+    try {
+      h.instance.handleInput('\r'); await new Promise(r => setTimeout(r, 30));
+      assert.match(stripAnsi(h.instance.render(160).join('\n')), /23:33:49 \[评估\] 1,600 \/ 51,713 3.09%/);
+      h.instance.handleInput(']'); await new Promise(r => setTimeout(r, 30));
+      assert.match(stripAnsi(h.instance.render(200).join('\n')), /StopLogitsTaskRunner pid=1708162/);
+      assert.equal(await readFile(digest, 'utf8'), raw);
+      h.instance.handleInput('m'); await new Promise(r => setTimeout(r, 30));
+      assert.match(stripAnsi(h.instance.render(200).join('\n')), /\[评估\] 1,600/);
+    } finally { h.instance.dispose(); await rm(root, { recursive: true, force: true }); }
   });
 
   void it('switches and merges sources with sanitized physical rows and pause/follow', async () => {

@@ -46,6 +46,7 @@ Every production file under `src/**` and `extensions/**` has exactly one primary
 | `src/persistent/supervisor.mjs` | [subsystems/persistent-runtime](./subsystems/persistent-runtime.md) |
 | `src/persistent/windows-tree.mjs` | [subsystems/persistent-runtime](./subsystems/persistent-runtime.md) |
 | `src/ui/background-tasks-manager.ts` | [subsystems/host-ui-and-telemetry](./subsystems/host-ui-and-telemetry.md) |
+| `src/ui/digest-presentation.ts` | [subsystems/host-ui-and-telemetry](./subsystems/host-ui-and-telemetry.md) |
 | `src/ui/display-settings.ts` | [subsystems/host-ui-and-telemetry](./subsystems/host-ui-and-telemetry.md) |
 | `src/ui/footer-display.ts` | [subsystems/host-ui-and-telemetry](./subsystems/host-ui-and-telemetry.md) |
 | `src/ui/log-search.ts` | [subsystems/host-ui-and-telemetry](./subsystems/host-ui-and-telemetry.md) |

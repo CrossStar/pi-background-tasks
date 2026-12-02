@@ -11,7 +11,7 @@ covers_sources: []
 
 <!-- pi-docs:begin name="tool-contract-bg_status" generator="scripts/docs/generate.mjs" -->
 - Label: **Background Status**
-- Source: `src/extension.ts:1163`
+- Source: `src/extension.ts:1184`
 - Description: Inspect one background task or list all running/recent background tasks. This is a point-in-time inspection tool, not a waiting primitive.
 - Root schema: `object`
 
@@ -109,3 +109,9 @@ Inspection only. Not a polling primitive, not a wait loop, and not a task-contro
 ## Source ownership/reference
 
 Tool registration lives in `src/extension.ts`; snapshots and task resolution are owned by [background-task-runtime](../subsystems/background-task-runtime.md).
+
+## Log source discovery
+
+`bg_run`, `bg_status`, and `bg_logs` show registered source IDs, paths, and concrete `bg_logs` examples. For example, `logs.files: ["trainer.log"]` registers `file-0`; use `bg_logs {"taskId":"<id>","source":"file-0"}`. `source` takes an ID, not a filesystem path. Invalid selectors report valid IDs without reading arbitrary files. Listings show at most 20 sources with bounded sanitized labels; structured task details retain the complete source list.
+
+Omitting `source` selects the monitor digest when registered, otherwise shell command stdout/stderr. In task detail, `[` / `]` select sources and `m` merges them. Slurm RUNNING describes allocation state: an allocation held by `sleep infinity` can remain running after evaluation exits. The shell executor's terminal notification remains authoritative for its execution.

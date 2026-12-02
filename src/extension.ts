@@ -1,3 +1,4 @@
+import { formatDigestForDisplay } from './ui/digest-presentation.ts';
 import { readSchedulerSettings, writeSchedulerSettings } from './ui/scheduler-settings.ts';
 import { join } from 'node:path';
 import { defaultDisplaySettings, displayFields, formatFooter, parseDisplayCommand } from './ui/footer-display.ts';
@@ -86,6 +87,26 @@ const packageInfo = readPackageInfo(new URL('../package.json', import.meta.url),
 });
 const PACKAGE_NAME = packageInfo.name ?? 'pi-background-tasks';
 const PACKAGE_VERSION = packageInfo.version;
+
+function logSourceGuide(task: BgTask | BgTaskSnapshot): string {
+  const clean = (value: string) => truncateChars(sanitizeDisplay(value).replace(/\s+/g, ' '), 512);
+  const sources = task.sources ?? [];
+  const digest = sources.find(source => source.kind === 'digest');
+  const lines = [
+    `Logs for ${clean(task.id)}: default view is ${digest ? 'monitor digest' : task.slurm ? 'monitor output (digest source not yet registered)' : 'primary command output (shell stdout/stderr)'}.`,
+    `Default read: bg_logs ${JSON.stringify({ taskId: task.id })}`,
+    'Registered source IDs (source takes an ID, not a path):',
+    ...sources.slice(0, 20).map(source => `- ${clean(source.id)}: ${clean(source.path)}; bg_logs ${JSON.stringify({taskId: task.id, source: clean(source.id)})}`),
+    ...(sources.length === 0 ? ['- none; omit source for primary output'] : []),
+    ...(sources.length > 20 ? [`... ${sources.length - 20} more sources; inspect structured task.sources.`] : []),
+    'UI task detail: [ / ] select sources; m merges sources.',
+  ];
+  if (task.exitCode != null) lines.push(`Observed ${task.slurm ? 'monitor' : 'executor'} exit code: ${task.exitCode}.`);
+  if (task.slurm) lines.push(task.slurm.kind === 'resource_session'
+    ? `Monitored object: resource_session job ${clean(task.slurm.jobId)} task-${String(task.slurm.taskNumber)}. This tracks the selected task, not allocation lifetime.`
+    : `Monitored object: Slurm allocation ${clean(task.slurm.jobId)}${task.slurm.arrayTaskId === undefined ? '' : ` array task ${task.slurm.arrayTaskId}`}. Slurm state describes the allocation, not internal evaluation. Allocation RUNNING (for example sleep infinity) does not imply evaluation is running. A shell executor exit notification remains authoritative for that shell execution.`);
+  return lines.join('\n');
+}
 
 function textContent(text: string) {
   return [{ type: 'text' as const, text }];
@@ -1073,7 +1094,7 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
       );
       return {
         content: textContent(
-          `Started background task ${taskDisplayName(task)} (${task.id})\nStatus: ${task.status}\nPID: ${String(task.pid ?? 'unknown')}\nOutput: ${task.outputPath}\n${completionDelivery.text}`,
+          `Started background task ${taskDisplayName(task)} (${task.id})\nStatus: ${task.status}\nPID: ${String(task.pid ?? 'unknown')}\nOutput: ${task.outputPath}\n${completionDelivery.text}\n${logSourceGuide(task)}`,
         ),
         details: { task: registry.snapshot(task) },
       };
@@ -1177,7 +1198,7 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
       const selected = params.taskId ? [registry.resolveTask(params.taskId)] : registry.allTasks();
       const snapshots = selected.map((task) => registry.snapshot(task));
       return Promise.resolve({
-        content: textContent(formatSnapshotList(snapshots)),
+        content: textContent(`${formatSnapshotList(snapshots)}\n${snapshots.slice(0, 20).map(logSourceGuide).join('\n\n')}`),
         details: { tasks: snapshots },
       });
     },
@@ -1218,14 +1239,25 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
         await registry.restoreRemoteTasks(backgroundTaskContext(ctx));
       }
       const task = registry.resolveTask(taskId ?? '');
-      const logs = await registry.getTaskLogs(
-        task,
-        normalizeMaxBytes(params.maxBytes),
-        params.tail ?? true,
-        params.source,
-      );
+      const effectiveSource = params.source === undefined
+        ? task.sources?.find(source => source.kind === 'digest')
+        : task.sources?.find(source => source.id === params.source);
+      let logs: Awaited<ReturnType<BackgroundTaskRegistry['getTaskLogs']>>;
+      try {
+        logs = await registry.getTaskLogs(task, normalizeMaxBytes(params.maxBytes), params.tail ?? true, params.source);
+      } catch (error) {
+        if (error instanceof Error && /\bUnregistered log source\b/.test(error.message)) {
+          throw new Error(`Unregistered log source. Use a registered source ID, not a path.\n${logSourceGuide(task)}`);
+        }
+        throw error;
+      }
+      // Registry notices are metadata, not digest records. Preserve their bytes.
+      const output = effectiveSource?.kind === 'digest'
+        ? logs.text.split(/(\n\n\[(?:Full output:|Showing |background task error:|background task timeout:)[^\n]*\](?:\n\n)?)/g)
+          .map((part, index) => index % 2 ? part : formatDigestForDisplay(part)).join('')
+        : logs.text;
       return {
-        content: textContent(logs.text),
+        content: textContent(`${output}\n\n${logSourceGuide(task)}`),
         details: logs.details,
       };
     },

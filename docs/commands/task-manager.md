@@ -12,8 +12,8 @@ covers_sources: []
 <!-- pi-docs:begin name="command-contract-tasks-bg-tasks" generator="scripts/docs/generate.mjs" -->
 | Command | Description | Provenance |
 | --- | --- | --- |
-| `/tasks` | Open the Claude-like background task manager UI | `src/extension.ts:827` |
-| `/bg-tasks` | Open the background task manager UI | `src/extension.ts:835` |
+| `/tasks` | Open the Claude-like background task manager UI | `src/extension.ts:848` |
+| `/bg-tasks` | Open the background task manager UI | `src/extension.ts:856` |
 <!-- pi-docs:end name="command-contract-tasks-bg-tasks" -->
 
 Open the interactive background task manager. `/tasks` and `/bg-tasks` are aliases.

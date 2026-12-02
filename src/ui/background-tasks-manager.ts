@@ -1,3 +1,4 @@
+import { formatDigestForDisplay } from './digest-presentation.ts';
 import { sanitizeDisplay } from './sanitize-display.ts';
 import { existsSync } from 'node:fs';
 import { open, stat } from 'node:fs/promises';
@@ -696,7 +697,7 @@ export class BackgroundTasksManager implements Component {
             const read = await boundedRead(file, Math.max(1, Math.floor(DETAIL_TAIL_BYTES / sources.length)), true);
             bytesRead += read.bytesRead; totalBytes += read.totalBytes;
             if (read.truncated) rows.push(`[${source.label}] display begins at mirror byte ${read.totalBytes - read.bytesRead}; earlier bytes omitted`);
-            rows.push(...toOutputLines(read.content).map(line => `[${sanitizeDisplay(source.label)}] ${line}`));
+            rows.push(...toOutputLines(source.kind === 'digest' ? formatDigestForDisplay(read.content) : read.content).map(line => `[${sanitizeDisplay(source.label)}] ${line}`));
           } catch (error) { rows.push(`[${source.label}] ${String(error)}`); }
         }
         if (!current()) return;
@@ -741,7 +742,8 @@ export class BackgroundTasksManager implements Component {
       }
       const read = await boundedRead(task.outputAbsPath, DETAIL_TAIL_BYTES, true);
       if (!current() || !this.detailFollow) return;
-      this.detailLines = toOutputLines(read.content);
+      const isDigest = task.sources?.some(source => source.kind === 'digest' && (source.mirrorPath ?? source.path) === task.outputAbsPath);
+      this.detailLines = toOutputLines(isDigest ? formatDigestForDisplay(read.content) : read.content);
       this.observedBytes = read.totalBytes;
       this.pendingLines = 0;
       this.tailBytesRead = read.bytesRead;

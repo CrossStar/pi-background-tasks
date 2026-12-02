@@ -13,7 +13,7 @@ covers_sources: []
 
 <!-- pi-docs:begin name="tool-contract-bg_logs" generator="scripts/docs/generate.mjs" -->
 - Label: **Background Logs**
-- Source: `src/extension.ts:1194`
+- Source: `src/extension.ts:1215`
 - Description: Read bounded output from a background task for deliberate inspection; this is not a waiting primitive. Output is capped at 50.0KB for model safety and points to the full output file when truncated.
 - Root schema: `object`
 
@@ -141,3 +141,11 @@ Read-only, bounded, model-safe inspection. It is not a polling primitive. For th
 ## Source ownership/reference
 
 Tool registration lives in `src/extension.ts`; bounded log reads are owned by [background-task-runtime](../subsystems/background-task-runtime.md).
+
+## Log source discovery
+
+`bg_run`, `bg_status`, and `bg_logs` show registered source IDs, paths, and concrete `bg_logs` examples. For example, `logs.files: ["trainer.log"]` registers `file-0`; use `bg_logs {"taskId":"<id>","source":"file-0"}`. `source` takes an ID, not a filesystem path. Invalid selectors report valid IDs without reading arbitrary files. Listings show at most 20 sources with bounded sanitized labels; structured task details retain the complete source list.
+
+Omitting `source` selects the monitor digest when registered, otherwise shell command stdout/stderr. In task detail, `[` / `]` select sources and `m` merges them. Slurm RUNNING describes allocation state: an allocation held by `sleep infinity` can remain running after evaluation exits. The shell executor's terminal notification remains authoritative for its execution.
+
+Digest presentation follows the human log convention `HH:MM:SS [阶段] 内容`; recognized evaluation counters display as `HH:MM:SS [评估] count / total percentage`, preserving source provenance when needed. It cleans existing stored digests on read, without restarting monitors or changing raw source files. Progress reaching 100% is not a terminal success signal; no heartbeat, exit code, or completion is invented. Actual executor exit notifications remain authoritative. This is presentation guidance, not a requirement to add monitoring scripts.

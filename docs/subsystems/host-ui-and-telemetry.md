@@ -5,7 +5,7 @@ mode: authored
 review_policy: behavioral
 stability: stable
 covers_surfaces: [command:bg-scheduler]
-covers_sources: [extensions/background-tasks.ts, src/core/completion-receipt.ts, src/core/update-check.ts, src/extension.ts, src/ui/background-tasks-manager.ts, src/ui/display-settings.ts, src/ui/footer-display.ts, src/ui/log-search.ts, src/ui/sanitize-display.ts, src/ui/schedule-presentation.ts, src/ui/scheduler-settings.ts]
+covers_sources: [extensions/background-tasks.ts, src/core/completion-receipt.ts, src/core/update-check.ts, src/extension.ts, src/ui/background-tasks-manager.ts, src/ui/digest-presentation.ts, src/ui/display-settings.ts, src/ui/footer-display.ts, src/ui/log-search.ts, src/ui/sanitize-display.ts, src/ui/schedule-presentation.ts, src/ui/scheduler-settings.ts]
 ---
 # Host UI and telemetry
 
@@ -120,3 +120,11 @@ Primary source ownership for this document is `extensions/background-tasks.ts`, 
 ## Scheduler integration switch
 
 `/bg-scheduler on|off|status` persists `{ "enabled": boolean }` in the local agent directory file `background-tasks-scheduler.json`. Missing configuration defaults to enabled. Session start and reload read it. Off hides the schedule count, disables scheduler count polling and periodic discovery, and rejects `bg_schedule`, `/schedule`, and `/schedules` without provider calls. It preserves definitions and existing daemon jobs; ordinary task polling and session startup restoration continue. Switching invalidates stale count and discovery reports. This is separate from `/bg-display`.
+
+## Log source discovery
+
+`bg_run`, `bg_status`, and `bg_logs` show registered source IDs, paths, and concrete `bg_logs` examples. For example, `logs.files: ["trainer.log"]` registers `file-0`; use `bg_logs {"taskId":"<id>","source":"file-0"}`. `source` takes an ID, not a filesystem path. Invalid selectors report valid IDs without reading arbitrary files. Listings show at most 20 sources with bounded sanitized labels; structured task details retain the complete source list.
+
+Omitting `source` selects the monitor digest when registered, otherwise shell command stdout/stderr. In task detail, `[` / `]` select sources and `m` merges them. Slurm RUNNING describes allocation state: an allocation held by `sleep infinity` can remain running after evaluation exits. The shell executor's terminal notification remains authoritative for its execution.
+
+Digest presentation follows the human log convention `HH:MM:SS [阶段] 内容`; recognized evaluation counters display as `HH:MM:SS [评估] count / total percentage`, preserving source provenance when needed. It cleans existing stored digests on read, without restarting monitors or changing raw source files. Progress reaching 100% is not a terminal success signal; no heartbeat, exit code, or completion is invented. Actual executor exit notifications remain authoritative. This is presentation guidance, not a requirement to add monitoring scripts.

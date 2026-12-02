@@ -912,6 +912,42 @@ void describe('sdk', () => {
     }
   });
 
+  void it('validates resource_session monitor arguments strictly and admits a read-only monitor', async () => {
+    const { session } = await harness();
+    try {
+      const attach = { jobId: '4242', logDirectory: '/shared/tool/logs/job_4242', taskNumber: 3 };
+      const base = { kind: 'resource_session', attach, notifyOnCompletion: false, triggerOnCompletion: false };
+      await assert.rejects(() => exec(session, 'bg_run', { ...base, command: 'true' }), /forbids command/);
+      await assert.rejects(() => exec(session, 'bg_run', { ...base, isAgent: true }), /forbids command\/isAgent:true/);
+      await assert.rejects(() => exec(session, 'bg_run', { ...base, attach: { ...attach, logDirectory: 'logs/job_4242' } }), /absolute logDirectory/);
+      await assert.rejects(() => exec(session, 'bg_run', { ...base, attach: { ...attach, taskNumber: 0 } }), /positive integer taskNumber/);
+      await assert.rejects(() => exec(session, 'bg_run', { ...base, attach: { ...attach, taskNumber: 1.5 } }), /positive integer taskNumber/);
+      await assert.rejects(() => exec(session, 'bg_run', { ...base, attach: { jobId: '4242', taskNumber: 3 } }), /logDirectory/);
+      await assert.rejects(() => exec(session, 'bg_run', { ...base, attach: { ...attach, arrayTaskId: 1 } }), /forbids arrayTaskId/);
+      await assert.rejects(() => exec(session, 'bg_run', { ...base, attach: { ...attach, jobId: '42;x' } }), /job selector/);
+      await assert.rejects(() => exec(session, 'bg_run', { kind: 'slurm', attach }), /require kind:resource_session/);
+      await assert.rejects(() => exec(session, 'bg_run', { command: 'true', isAgent: false, attach }), /attach requires kind/);
+      // Same provider rule as slurm: never a silent local fallback.
+      await assert.rejects(() => exec(session, 'bg_run', base), /persistent remote provider or explicit localSlurm:true/);
+      const bgRunTool = session.getToolDefinition('bg_run');
+      assert.ok(bgRunTool);
+      assert.match(JSON.stringify(bgRunTool.parameters), /resource_session/);
+      const prepared = bgRunTool.prepareArguments?.(base);
+      assert.deepEqual(prepared, base);
+      const started = taskFromResult(await exec(session, 'bg_run', { ...base, localSlurm: true }));
+      assert.equal(started.name, 'rs 4242 task-3');
+      assert.equal(started.lifetime, 'persistent');
+      assert.deepEqual(started.slurm, { kind: 'resource_session', ...attach });
+      const status = resultText(await exec(session, 'bg_status', { taskId: started.id }));
+      assert.match(status, /\[monitor resource_session 4242 task-3\]/);
+      const killed = resultText(await exec(session, 'bg_kill', { taskId: started.id }));
+      assert.match(killed, /Stopped monitoring resource_session job 4242 task-3\. Neither the allocation nor the task was stopped/);
+    } finally {
+      await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' });
+      session.dispose();
+    }
+  });
+
   void it('registers commands, tools, shortcuts, renderers, and runs with output and metadata files', async () => {
     const { session, cwd } = await harness();
     try {

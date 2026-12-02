@@ -301,6 +301,37 @@ export function deriveTaskNameFromCommand(command: string): string {
   return truncateChars(words.length > 0 ? words : normalized, 48);
 }
 
+type MonitorAttach = import('../persistent/client.ts').SlurmAttach;
+
+/**
+ * Strict host-side validation of a read-only scheduler monitor attachment. The daemon
+ * repeats an equivalent check (slurm-watch.mjs validateAttach) before admission.
+ */
+export function validateMonitorAttach(attach: MonitorAttach): MonitorAttach {
+  if (!attach || typeof attach !== 'object') throw new Error('Invalid monitor attachment');
+  const kind = attach.kind;
+  if (kind !== undefined && kind !== 'slurm' && kind !== 'resource_session') throw new Error('Unsupported monitor attachment kind');
+  if (typeof attach.jobId !== 'string' || !/^\d+$/.test(attach.jobId)) throw new Error('Invalid Slurm job selector');
+  if (attach.arrayTaskId !== undefined && (!Number.isSafeInteger(attach.arrayTaskId) || attach.arrayTaskId < 0)) throw new Error('Invalid Slurm job selector');
+  if (kind === 'resource_session') {
+    if (attach.arrayTaskId !== undefined) throw new Error('resource_session attach forbids arrayTaskId');
+    if (typeof attach.logDirectory !== 'string' || !isAbsolute(attach.logDirectory) || attach.logDirectory.includes('\0') || attach.logDirectory.length > 4096)
+      throw new Error('resource_session attach requires an absolute logDirectory');
+    if (typeof attach.taskNumber !== 'number' || !Number.isSafeInteger(attach.taskNumber) || attach.taskNumber < 1)
+      throw new Error('resource_session attach requires a positive integer taskNumber');
+  } else if (attach.logDirectory !== undefined || attach.taskNumber !== undefined) {
+    throw new Error('logDirectory/taskNumber require kind:resource_session');
+  }
+  return attach;
+}
+
+/** Short monitor kind label for status lists; undefined for ordinary shell tasks. */
+export function monitorLabel(attach: MonitorAttach | undefined): string | undefined {
+  if (!attach) return undefined;
+  if (attach.kind === 'resource_session') return `resource_session ${attach.jobId} task-${String(attach.taskNumber)}`;
+  return `slurm ${attach.jobId}${attach.arrayTaskId === undefined ? '' : `_${String(attach.arrayTaskId)}`}`;
+}
+
 export function taskDisplayName(task: {
   name?: string | undefined;
   description?: string | undefined;
@@ -757,7 +788,8 @@ export function formatSnapshotList(tasks: BgTaskSnapshot[], now = Date.now()): s
         .filter(Boolean)
         .join(' ');
       const telemetryText = telemetry ? ` ${telemetry}` : '';
-      return `${statusIcon} ${task.scheduleId ? `[schedule ${task.scheduleId} #${task.runIndex ?? '?'}] ` : ''}${task.id} ${task.status} ${age}${code}${pid}${telemetryText} — ${truncateChars(taskDisplayName(task), COMMAND_PREVIEW_CHARS)}${error}\n    output: ${task.outputPath}`;
+      const monitor = monitorLabel(task.slurm);
+      return `${statusIcon} ${task.scheduleId ? `[schedule ${task.scheduleId} #${task.runIndex ?? '?'}] ` : ''}${monitor ? `[monitor ${monitor}] ` : ''}${task.id} ${task.status} ${age}${code}${pid}${telemetryText} — ${truncateChars(taskDisplayName(task), COMMAND_PREVIEW_CHARS)}${error}\n    output: ${task.outputPath}`;
     })
     .join('\n');
 }

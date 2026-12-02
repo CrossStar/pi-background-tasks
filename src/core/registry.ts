@@ -38,6 +38,7 @@ import {
   type TaskStatus,
   type TaskTokenUsage,
   type TaskToolUsage,
+  validateMonitorAttach,
 } from './common.ts';
 import {
   ATTESTED_TASK_ID_PATTERN,
@@ -764,6 +765,10 @@ const MONITOR_STATE = Symbol.for('pi-background-tasks.monitor-state.v2');
 const monitorProcess = process as NodeJS.Process & { [MONITOR_STATE]?: { pending: WeakSet<BgTask>; confirmed: WeakSet<BgTask> } };
 const monitorState = monitorProcess[MONITOR_STATE] ??= { pending: new WeakSet<BgTask>(), confirmed: new WeakSet<BgTask>() };
 const pendingRemoteAdmissions = monitorState.pending;
+/** Capability gates in the persistent client and remote bridge reject before forwarding start. */
+function isCapabilityRejection(error: unknown): error is Error {
+  return error instanceof Error && error.message.includes('RESOURCE_SESSION_UNSUPPORTED:');
+}
 
 export class BackgroundTaskRegistry {
   private readonly taskClients = new WeakMap<BgTask, Pick<ReturnType<typeof durable.createClient>, 'get' | 'cancel'> & Partial<Pick<NonNullable<ReturnType<typeof captureRemote>>, 'id' | 'cwd' | 'root' | 'api' | 'release'>>>();
@@ -1252,6 +1257,7 @@ export class BackgroundTaskRegistry {
       ? { kind: 'external' as const, id: execution.id ?? 'external', ...(execution.cwd !== undefined ? { cwd: execution.cwd } : {}) }
       : { kind: 'local' as const, id: 'local', cwd: admittedCwd };
     const isAgent = options.isAgent ?? false;
+    if (options.slurm) validateMonitorAttach(options.slurm);
     if (options.slurm && (isAgent || (!execution && !options.localSlurm) || (execution && !execution.persistent) || (!execution && !this.durableEnabled)))
       throw new Error('Slurm attach requires a persistent remote provider or explicit localSlurm:true');
     if (execution && isAgent) throw new Error('External bg_run requires isAgent:false');
@@ -1352,6 +1358,12 @@ export class BackgroundTaskRegistry {
         this.applyDurableRecord(task, await remote.adapt(record));
       } catch (error) {
         if (this.tasks.get(task.id) !== task) return task;
+        if (isCapabilityRejection(error)) {
+          // Rejected before the start request was forwarded: nothing was admitted.
+          this.tasks.delete(task.id); this.durableTasks.delete(task); this.taskClients.delete(task); pendingRemoteAdmissions.delete(task);
+          this.onChange();
+          throw error;
+        }
         try { this.applyDurableRecord(task, await remote.get(task.id)); }
         catch {
           if (this.tasks.get(task.id) !== task) return task;
@@ -1400,6 +1412,11 @@ export class BackgroundTaskRegistry {
       } catch (error) {
         if (error instanceof Error && /^(Invalid start request|Invalid task id|Task metadata exceeds 12000 byte limit)$/.test(error.message)) {
           this.tasks.delete(id);
+          throw error;
+        }
+        if (isCapabilityRejection(error)) {
+          this.tasks.delete(id); this.durableTasks.delete(task);
+          this.onChange();
           throw error;
         }
         try {
@@ -2046,7 +2063,7 @@ export class BackgroundTaskRegistry {
     sourceId?: string,
   ): Promise<{ text: string; details: BgLogsDetails }> {
     let selected = sourceId === undefined ? task.sources?.find(source => source.kind === 'digest') : task.sources?.find(source => source.id === sourceId);
-    if (!selected && task.slurm && sourceId && /^array-\d+-(stdout|stderr)$/.test(sourceId)) selected = {id: sourceId, label: sourceId, kind: 'file', location: 'remote', path: `Slurm ${task.slurm.jobId} ${sourceId}`};
+    if (!selected && task.slurm && task.slurm.kind !== 'resource_session' && sourceId && /^array-\d+-(stdout|stderr)$/.test(sourceId)) selected = {id: sourceId, label: sourceId, kind: 'file', location: 'remote', path: `Slurm ${task.slurm.jobId} ${sourceId}`};
     if (sourceId !== undefined && !selected) throw new Error('Unregistered log source');
     if (selected && selected.kind !== 'digest') {
       const api = this.taskClients.get(task)?.api ?? this.durableClient;

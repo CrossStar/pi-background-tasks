@@ -75,7 +75,7 @@ function launch() {
         escalation ??= setTimeout(() => signalGroup('SIGKILL'), 1000);
         deadline ??= setTimeout(() => finish(null, null, Error('unknown: termination not verified')), 3000);
     }
-    async function finish(code, signal, error) {
+    async function finish(code, signal, error, monitorDiagnostic) {
         if (windowsKill) {
             const outcome = await windowsKill;
             if (outcome.error) error = Error('unknown: '+outcome.error);
@@ -117,7 +117,7 @@ function launch() {
         catch (failure) {
             outputError ??= failure;
         }
-        const diagnostic = error?.message || outputError?.message || reason ||
+        const diagnostic = error?.message || outputError?.message || reason || monitorDiagnostic ||
             (code !== 0 || signal ? `Exited with code ${code ?? 'null'}${signal ? ` (${signal})` : ''}` : undefined);
         const status = error || outputError ? 'failed' : reason === 'cancelled' ? 'killed' : code === 0 && !reason ? 'completed' : 'failed';
         try {
@@ -158,7 +158,8 @@ function launch() {
             if (original.slurm) {
                 const call = (method, params) => rpc(endpoint('daemon'), method, {...params, id, capability: original.capability});
                 void watchSlurm({record: original, call, output, signal: monitorAbort.signal, budget: request.outputCapBytes})
-                    .then(code => finish(code, null), error => finish(null, null, error));
+                    .then(result => typeof result === 'object' && result !== null
+                        ? finish(result.exitCode, null, undefined, result.diagnostic) : finish(result, null), error => finish(null, null, error));
                 if (request.timeoutMs) timeout = setTimeout(() => stop('timeout'), request.timeoutMs);
                 return;
             }

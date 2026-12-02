@@ -28,6 +28,7 @@ import {
   parseBgCommandArgs,
   taskDisplayName,
   truncateChars,
+  validateMonitorAttach,
   type BgKillDetails,
   type BgLogsDetails,
   type BgRunDetails,
@@ -130,17 +131,22 @@ function optionalTrimmed(value: string): string | undefined {
 }
 
 const BgRunParams = Type.Object({
-  kind: Type.Optional(Type.String({enum: ['shell', 'slurm']})),
-  attach: Type.Optional(Type.Object({jobId: Type.String({pattern: '^\\d+$'}), arrayTaskId: Type.Optional(Type.Number({minimum: 0, multipleOf: 1}))})),
+  kind: Type.Optional(Type.String({enum: ['shell', 'slurm', 'resource_session'], description: 'shell (default) runs command; slurm monitors an existing Slurm job; resource_session monitors one task of a resource_session allocation.'})),
+  attach: Type.Optional(Type.Object({
+    jobId: Type.String({pattern: '^\\d+$', description: 'Slurm job ID (for resource_session: the allocation job ID).'}),
+    arrayTaskId: Type.Optional(Type.Number({minimum: 0, multipleOf: 1, description: 'slurm only: array index.'})),
+    logDirectory: Type.Optional(Type.String({description: 'resource_session only, required: absolute allocation log directory (status log_directory).'})),
+    taskNumber: Type.Optional(Type.Number({minimum: 1, multipleOf: 1, description: 'resource_session only, required: task number N whose task-N.log and completion record are monitored.'})),
+  }, {description: 'Required for slurm and resource_session; forbidden for shell.'})),
   logs: Type.Optional(Type.Object({files: Type.Optional(Type.Array(Type.String())), extra: Type.Optional(Type.Array(Type.String()))})),
   localSlurm: Type.Optional(Type.Boolean({description: 'Explicitly allow a local Slurm installation; never falls back from remote.'})),
   keyPattern: Type.Optional(Type.String({description: 'Case-insensitive digest key-line regular expression.'})),
   name: Type.Optional(Type.String({
-    description: 'Short human-readable task name; defaults to Slurm job id for attachments.',
+    description: 'Short human-readable task name; defaults to the Slurm job id (slurm) or "rs <jobId> task-<N>" (resource_session).',
   })),
-  command: Type.Optional(Type.String({ description: 'Shell command; required for shell kind, forbidden for slurm' })),
+  command: Type.Optional(Type.String({ description: 'Shell command; required for shell kind, forbidden for slurm and resource_session' })),
   isAgent: Type.Optional(Type.Boolean({
-    description: 'Required for shell commands. Set true only for LLM/agent processes; false for scripts, tests, servers and ordinary commands. Slurm attachments always use false.',
+    description: 'Required for shell commands. Set true only for LLM/agent processes; false for scripts, tests, servers and ordinary commands. Slurm and resource_session monitors always use false.',
   })),
   description: Type.Optional(
     Type.String({ description: 'Optional longer human-readable context for the task' }),
@@ -978,7 +984,7 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
   pi.registerTool<typeof BgRunParams, BgRunDetails>({
     name: 'bg_run',
     label: 'Background Run',
-    description: `Start a named long-running shell command or attach a read-only Slurm monitor in the background and return immediately with a task ID and output path. By default, completed, failed, or killed terminal state is delivered automatically as <background-task-notification> and starts a follow-up agent turn; do not sleep or poll merely to wait. Output is written to .pi/tasks and model-visible logs are bounded to ${formatSize(MAX_LOG_BYTES)}.`,
+    description: `Start a named long-running shell command or attach a read-only Slurm or resource_session task monitor in the background and return immediately with a task ID and output path. By default, completed, failed, or killed terminal state is delivered automatically as <background-task-notification> and starts a follow-up agent turn; do not sleep or poll merely to wait. Output is written to .pi/tasks and model-visible logs are bounded to ${formatSize(MAX_LOG_BYTES)}.`,
     promptSnippet:
       'Start a named long-running shell command; default terminal notification wakes a follow-up turn, so yield instead of polling',
     promptGuidelines: [
@@ -995,9 +1001,9 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
     prepareArguments(args): BgRunParamsValue {
       if (!args || typeof args !== 'object') throw new Error('bg_run arguments must be an object');
       const input = args as BgToolArgumentRecord;
-      if ('kind' in args && args.kind !== undefined && args.kind !== 'shell' && args.kind !== 'slurm') throw new Error('Unsupported task kind');
-      if ('kind' in args && args.kind === 'slurm') return args as BgRunParamsValue;
-      if ('attach' in args && args.attach !== undefined) throw new Error('attach requires kind:slurm');
+      if ('kind' in args && args.kind !== undefined && args.kind !== 'shell' && args.kind !== 'slurm' && args.kind !== 'resource_session') throw new Error('Unsupported task kind');
+      if ('kind' in args && (args.kind === 'slurm' || args.kind === 'resource_session')) return args as BgRunParamsValue;
+      if ('attach' in args && args.attach !== undefined) throw new Error('attach requires kind:slurm or kind:resource_session');
       if (typeof input.command !== 'string') throw new Error('bg_run requires command string');
       if (typeof input.isAgent !== 'boolean') {
         throw new Error(
@@ -1022,14 +1028,21 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
       return prepared;
     },
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
-      if (params.kind === 'slurm') {
-        if (!params.attach || params.command !== undefined || params.isAgent === true) throw new Error('Slurm requires attach and forbids command/isAgent:true');
+      const monitor = params.kind === 'slurm' || params.kind === 'resource_session';
+      if (params.kind !== undefined && params.kind !== 'shell' && !monitor) throw new Error('Unsupported task kind');
+      if (!monitor && params.attach !== undefined) throw new Error('attach requires kind:slurm or kind:resource_session');
+      if (monitor) {
+        if (!params.attach || params.command !== undefined || params.isAgent === true) throw new Error(`${params.kind} requires attach and forbids command/isAgent:true`);
+        if (params.kind === 'resource_session') {
+          if (params.attach.logDirectory === undefined || params.attach.taskNumber === undefined) throw new Error('resource_session requires attach.logDirectory and attach.taskNumber');
+          validateMonitorAttach({...params.attach, kind: 'resource_session'});
+        } else validateMonitorAttach(params.attach);
         if (params.keyPattern !== undefined) {
           if (params.keyPattern.length > 256 || /[()*+?{}]|\\[1-9]/.test(params.keyPattern)) throw new Error('Unsafe keyPattern: quantifiers, groups and backreferences are forbidden');
           new RegExp(params.keyPattern, 'i');
         }
       } else if (typeof params.command !== 'string') throw new Error('bg_run requires command string');
-      if (params.kind !== 'slurm' && typeof params.isAgent !== 'boolean') {
+      if (!monitor && typeof params.isAgent !== 'boolean') {
         throw new Error(
           'bg_run requires isAgent boolean. Set true only for LLM/agent tasks; set false for scripts, tests, servers, sleeps, and ordinary shell commands.',
         );
@@ -1037,11 +1050,11 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
       const taskOptions: StartTaskOptions = {
         name: params.name,
         isAgent: params.isAgent ?? false,
-        ...(params.kind === 'slurm' && params.attach ? {slurm: {...params.attach, ...(params.logs ? {logs: params.logs} : {}), ...(params.keyPattern === undefined ? {} : {keyPattern: params.keyPattern})}, localSlurm: params.localSlurm} : {}),
+        ...(monitor && params.attach ? {slurm: {...(params.kind === 'resource_session' ? {kind: 'resource_session' as const} : {}), ...params.attach, ...(params.logs ? {logs: params.logs} : {}), ...(params.keyPattern === undefined ? {} : {keyPattern: params.keyPattern})}, localSlurm: params.localSlurm} : {}),
         notifyOnCompletion: params.notifyOnCompletion ?? true,
         triggerOnCompletion: params.triggerOnCompletion ?? true,
       };
-      if (params.kind !== 'slurm' && params.logs) {
+      if (!monitor && params.logs) {
         taskOptions.sources = [
           ...(params.logs.files ?? []).map((path, index) => ({id: `file-${index}`, label: path, kind: 'file' as const, location: 'local' as const, path})),
           ...(params.logs.extra ?? []).map((pattern, index) => ({id: `glob-${index}`, label: pattern, kind: 'file' as const, location: 'local' as const, path: '.', pattern})),
@@ -1049,7 +1062,11 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
       }
       if (params.description !== undefined) taskOptions.description = params.description;
       if (params.timeoutSeconds !== undefined) taskOptions.timeoutSeconds = params.timeoutSeconds;
-      const task = await startTask(ctx, params.command ?? `slurm attach ${params.attach?.jobId ?? ''}`, taskOptions);
+      if (params.kind === 'resource_session' && params.attach) taskOptions.name = params.name ?? `rs ${params.attach.jobId} task-${String(params.attach.taskNumber)}`;
+      const attachCommand = params.kind === 'resource_session'
+        ? `resource_session attach ${params.attach?.jobId ?? ''} task-${String(params.attach?.taskNumber ?? '')}`
+        : `slurm attach ${params.attach?.jobId ?? ''}`;
+      const task = await startTask(ctx, params.command ?? attachCommand, taskOptions);
       const completionDelivery = deriveCompletionDeliveryGuidance(
         task.notifyOnCompletion,
         task.triggerOnCompletion,
@@ -1248,7 +1265,9 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
     async execute(_toolCallId, params) {
       const task = registry.resolveTask(params.taskId);
       await registry.stopTask(task, 'user');
-      const message = task.slurm ? `Stopped monitoring Slurm job ${task.slurm.jobId}. The job was not cancelled. Output: ${task.outputPath}` : `Killed background task ${taskDisplayName(task)} (${task.id}). Output: ${task.outputPath}`;
+      const message = task.slurm?.kind === 'resource_session'
+        ? `Stopped monitoring resource_session job ${task.slurm.jobId} task-${String(task.slurm.taskNumber)}. Neither the allocation nor the task was stopped. Output: ${task.outputPath}`
+        : task.slurm ? `Stopped monitoring Slurm job ${task.slurm.jobId}. The job was not cancelled. Output: ${task.outputPath}` : `Killed background task ${taskDisplayName(task)} (${task.id}). Output: ${task.outputPath}`;
       return {
         content: textContent(message),
         details: { task: registry.snapshot(task), message },

@@ -23,7 +23,7 @@ On session start and `sydney-kit:bg-persistent-ready:v1`, fresh synchronous disc
 
 Protocol 2 adds `mirrorLogs(id, offset, maxBytes, ownerSession?, source?)`, a source-ID-only operation capped at 512 KiB. It uses the same ownership and cursor validation as `logs`; ordinary/model-facing reads retain their 49,152-byte RPC cap. A 4 MiB window needs eight data transfers rather than 86. Providers without the optional method use their ordinary bounded range API. In-memory source windows are released at terminal state, forget and host detach; release generations prevent in-flight synchronization from repopulating released buffers. Disk mirrors remain available.
 
-Both packages must be installed together: sydney-kit accepts only protocol-2 bundles. Old local and remote service tasks keep running, but are invisible and receive no completion notifications through the new extension.
+Both packages must be installed together: sydney-kit accepts only protocol-2 bundles. sydney-kit validates the bridge `ensure` identity but forwards requests and capability fields unchanged; the remote bridge itself refuses `kind:"resource_session"` starts unless the running daemon advertises `resourceSession: 1` (see [persistent runtime](subsystems/persistent-runtime.md)). A remote daemon started by an earlier bundle must be upgraded by stopping only that daemon process (its supervisors keep running); nothing restarts it automatically. Old local and remote service tasks keep running, but are invisible and receive no completion notifications through the new extension.
 
 ## Explicit local forgetting
 

@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { root, privateDir, endpoint, server, rpc, atomic, record, load } from './shared.mjs';
 import { validateSources, readSourceRange, createSourceExpander, MIRROR_RANGE_LIMIT } from './log-sources.mjs';
-import { executeSlurm, parseAccounting, jobSelector, discoverSources, keyRegex } from './slurm-watch.mjs';
+import { executeSlurm, parseAccounting, jobSelector, discoverSources, validateAttach, monitorKey } from './slurm-watch.mjs';
 let accountingCache;
 let accountingAt = 0;
 const expand = createSourceExpander();
@@ -47,14 +47,14 @@ async function handle(method, p) {
     if (p.ownerSession !== undefined && (typeof p.ownerSession !== 'string' || !p.ownerSession.length)) throw Error('Invalid ownerSession');
     if (method === 'schedule') return scheduler.call(p);
     if (method === 'ping')
-        return { pid: process.pid, startToken: daemonIdentity, protocolVersion: 2, sessionOwnership: 1, schedules: 1 };
+        return { pid: process.pid, startToken: daemonIdentity, protocolVersion: 2, sessionOwnership: 1, schedules: 1, resourceSession: 1 };
     if (method === 'logs' || method === 'mirrorLogs') {
         let r = load(p.id);
         if (!r) return null;
         checkOwner(r, p.ownerSession);
         r = enriched(r);
         const indexSource = typeof p.source === 'string' && /^array-(\d+)-(stdout|stderr)$/.exec(p.source);
-        if (indexSource && r.slurm && !r.sources?.some(source => source.id === p.source)) {
+        if (indexSource && r.slurm && r.slurm.kind !== 'resource_session' && !r.sources?.some(source => source.id === p.source)) {
             const [, index, kind] = indexSource;
             if (r.slurm.arrayTaskId !== undefined && String(r.slurm.arrayTaskId) !== index) throw Error('Array index outside attached monitor');
             const attach = {...r.slurm, arrayTaskId: Number(index)};
@@ -146,14 +146,15 @@ async function handle(method, p) {
         const target = record(p.id);
         if (p.sources !== undefined) p.sources = validateSources(p.sources, p.cwd);
         if (p.slurm !== undefined) {
-            jobSelector(p.slurm.jobId, p.slurm.arrayTaskId);
-            keyRegex(p.slurm.keyPattern);
+            validateAttach(p.slurm);
             if (!p.ownerSession) throw Error('Slurm attach requires ownerSession');
+            const key = monitorKey(p.slurm);
             for (const id of fs.readdirSync(path.join(root, 'tasks'))) {
                 let existing;
                 try { existing = load(id); } catch { continue; }
-                if (existing?.status === 'running' && existing.ownerSession === p.ownerSession && existing.slurm &&
-                    jobSelector(existing.slurm.jobId, existing.slurm.arrayTaskId) === jobSelector(p.slurm.jobId, p.slurm.arrayTaskId)) return enriched(await get(id));
+                let existingKey;
+                try { existingKey = existing?.slurm && monitorKey(existing.slurm); } catch { continue; }
+                if (existing?.status === 'running' && existing.ownerSession === p.ownerSession && existingKey === key) return enriched(await get(id));
             }
         }
         const { env: ignoredEnvironment, ...metadata } = p;

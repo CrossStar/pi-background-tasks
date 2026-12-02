@@ -11,7 +11,7 @@ covers_sources: []
 
 <!-- pi-docs:begin name="tool-contract-bg_schedule" generator="scripts/docs/generate.mjs" -->
 - Label: **Background Schedules**
-- Source: `src/extension.ts:782`
+- Source: `src/extension.ts:788`
 - Description: Manage durable ordinary shell schedules. Five-field cron; UTC default; skip overlap; failure-only notifications without automatic turns. No agents.
 - Root schema: `object`
 

@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { rpc, endpoint, serviceRoot, privateDir, replaceLegacyDaemon } from './shared.mjs';
+import { rpc, endpoint, serviceRoot, privateDir, replaceLegacyDaemon, requireMonitorCapability } from './shared.mjs';
 export interface LogSource {
     id: string; label: string; kind: 'stdout' | 'stderr' | 'file' | 'digest';
     location: 'local' | 'remote'; path: string; pattern?: string;
@@ -9,7 +9,11 @@ export interface LogSource {
     cachedAt?: number; mirrorPath?: string; ranges?: Array<{start: number; end: number}>; size?: number;
 }
 export interface SlurmAttach {
+    /** Absent or 'slurm': plain Slurm job. 'resource_session': one task of a resource_session allocation. */
+    kind?: 'slurm' | 'resource_session';
     jobId: string; arrayTaskId?: number; keyPattern?: string;
+    /** resource_session only: absolute LOG_DIR of the allocation and the 1-based task number. */
+    logDirectory?: string; taskNumber?: number;
     logs?: {files?: string[]; extra?: string[]};
 }
 export interface ScheduleRequest {
@@ -147,7 +151,13 @@ export function createClient(options: {
         async logs(id: string, offset: number, maxBytes: number, ownerSession?: string, source?: string) {
             return await call('logs', {id, offset, maxBytes, ownerSession, source}) as {data: string; nextOffset: number; size: number; eof: boolean; identity: string; cachedAt: number};
         },
-        async start(request: StartRequest) { return validateRecord(await call('start', request), root, request.slurm ? undefined : request.id, request.ownerSession); },
+        async start(request: StartRequest) {
+            if (request.slurm?.kind === 'resource_session') {
+                await ensureService();
+                requireMonitorCapability(await transport('ping', {}), request.slurm);
+            }
+            return validateRecord(await call('start', request), root, request.slurm ? undefined : request.id, request.ownerSession);
+        },
         async get(id: string, ownerSession?: string) { const value = await call('get', { id, ownerSession }); return value === null ? null : validateRecord(value, root, id, ownerSession); },
         async cancel(id: string, ownerSession?: string) { return validateRecord(await call('cancel', { id, ownerSession }), root, id, ownerSession); },
         async list(cwd?: string, ownerSession?: string) {

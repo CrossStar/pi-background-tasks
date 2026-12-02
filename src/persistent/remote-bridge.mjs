@@ -6,7 +6,7 @@ import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 process.env.PI_BG_SERVICE_DIR ||= path.join(os.homedir(), '.pi/background-tasks-remote');
-const { root, endpoint, rpc, MAX_FRAME, replaceLegacyDaemon } = await import('./shared.mjs');
+const { root, endpoint, rpc, MAX_FRAME, replaceLegacyDaemon, requireMonitorCapability } = await import('./shared.mjs');
 let request;
 const finish = value => process.stdout.write(JSON.stringify(value) + '\n', () => process.exit(0));
 const deadline = setTimeout(() => finish({ ok: false, error: { message: 'Bridge timeout; task admission may have succeeded', ...(request?.method === 'start' ? { taskId: request.params?.id } : {}) } }), 20000);
@@ -74,7 +74,7 @@ async function run(request) {
         const timeoutSeconds = p.timeoutSeconds ?? 0;
         if (!Number.isFinite(timeoutSeconds) || timeoutSeconds < 0) throw Error('Invalid timeout');
         const maxOutputBytes = integer(p.maxOutputBytes ?? 20971520, 1, Number.MAX_SAFE_INTEGER);
-        await ensure(p.ownerSession);
+        requireMonitorCapability(await ensure(p.ownerSession), p.slurm);
         return publicRecord(await call('start', {
             id: p.id, cwd: p.cwd, name: p.name, command: p.command, sources: p.sources, slurm: p.slurm,
             description: p.description, ownerSession: p.ownerSession,

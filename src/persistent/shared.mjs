@@ -4,6 +4,16 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
 export const MAX_FRAME = 1048576;
+/**
+ * Fail closed before forwarding a resource_session admission to a daemon whose ping lacks
+ * `resourceSession: 1`: such a daemon launches its own older supervisor, which would silently
+ * monitor the attachment as a plain Slurm job. Never restarts or replays anything.
+ */
+export function requireMonitorCapability(capabilities, attach) {
+    if (attach?.kind !== 'resource_session' || capabilities?.resourceSession === 1) return;
+    const pid = Number.isInteger(capabilities?.pid) ? ` (pid ${capabilities.pid})` : '';
+    throw Error(`RESOURCE_SESSION_UNSUPPORTED: the running persistent background-task daemon${pid} predates resource_session monitors; its supervisor would treat this attachment as a plain Slurm monitor. Upgrade the daemon: stop only that daemon process${pid ? ` (kill ${capabilities.pid})` : ''}; its supervisors and running tasks keep running, and the next request starts the current runtime's daemon. Then retry. Request not sent; no restart or replay performed.`);
+}
 export function serviceRoot() {
     return path.resolve(process.env.PI_BG_SERVICE_DIR || path.join(os.homedir(), '.pi/background-tasks'));
 }

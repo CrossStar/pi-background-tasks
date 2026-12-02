@@ -1,4 +1,5 @@
 export function replaceLegacyDaemon(directory: string, originalError: unknown): Promise<void>;
+export function requireMonitorCapability(capabilities: unknown, attach: {kind?: string} | undefined): void;
 export function serviceRoot(): string;
 export const root: string;
 export function privateDir(directory: string): void;

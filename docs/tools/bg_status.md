@@ -11,7 +11,7 @@ covers_sources: []
 
 <!-- pi-docs:begin name="tool-contract-bg_status" generator="scripts/docs/generate.mjs" -->
 - Label: **Background Status**
-- Source: `src/extension.ts:1146`
+- Source: `src/extension.ts:1163`
 - Description: Inspect one background task or list all running/recent background tasks. This is a point-in-time inspection tool, not a waiting primitive.
 - Root schema: `object`
 
@@ -80,7 +80,7 @@ Text content uses the same snapshot formatting as [`/jobs`](../commands/jobs.md)
 { tasks: BgTaskSnapshot[] }
 ```
 
-Each snapshot includes delivery flags, notification state, optional telemetry reported by the task, and optional error.
+Each snapshot includes delivery flags, notification state, optional telemetry reported by the task, and optional error. Read-only monitors carry their `slurm` attachment and their text line is prefixed `[monitor slurm <J>]` or `[monitor resource_session <J> task-<N>]`.
 
 ## Errors
 

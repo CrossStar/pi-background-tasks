@@ -94,6 +94,14 @@ test('discovery expands known placeholders and refuses unresolved array paths', 
     assert.equal(result.sources[0].path, '/work/train-42-3-alice.out');
     assert.throws(() => discoverSources(line, {jobId: '42'}), /Unresolved/);
     assert.deepEqual(digestLines('loss: 1\rstep 2\n  4it/s]\nignored\nError: bad'), ['loss: 1', 'step 2', 'Error: bad']);
+    // Real Ray-style colored prefix: whole SGR sequences vanish, content stays verbatim.
+    assert.deepEqual(digestLines('\x1b[36m(StopLogitsTaskRunner pid=1708162)\x1b[0m 00:17:10 [validation] generated 4320/51713', keyRegex('validation')),
+        ['(StopLogitsTaskRunner pid=1708162) 00:17:10 [validation] generated 4320/51713']);
+    // OSC titles, 256/truecolor SGR and erase sequences are removed completely; key matching ignores them.
+    assert.deepEqual(digestLines('\x1b]0;title\x07\x1b[38;2;1;2;3mloss\x1b[K 1\x1b[0m'), ['loss 1']);
+    assert.deepEqual(digestLines('\x1b[31mERROR\x1b[0m: x', keyRegex('error')), ['ERROR: x']);
+    // Truncation after stripping never leaves a partial escape remnant.
+    assert.doesNotMatch(digestLines('loss ' + '\x1b[36mx'.repeat(200))[0], /\[36m|\x1b/);
 });
 
 test('array ranges and heterogeneous jobs do not poison other accounting records', () => {

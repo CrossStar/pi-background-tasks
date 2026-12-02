@@ -102,9 +102,13 @@ export function keyRegex(pattern = 'loss|eval|step|error|Traceback|Warning|excep
     if (typeof pattern !== 'string' || pattern.length > 256 || /[()*+?{}]|\\[1-9]/.test(pattern)) throw Error('Unsafe keyPattern: use literal alternatives or character classes; no repetition/groups/backreferences');
     return new RegExp(pattern, 'i');
 }
+// Complete ANSI/VT sequences (CSI, OSC/DCS/SOS/PM/APC strings, two-byte ESC) are removed
+// before matching and truncation so no partial remnants such as "[36m" survive.
+const ANSI_SEQUENCE = /\x1b\[[0-?]*[ -/]*[@-~]|\x9b[0-?]*[ -/]*[@-~]|(?:\x1b[\]PX^_]|[\x90\x98\x9d\x9e\x9f])[\s\S]*?(?:\x07|\x1b\\|\x9c|$)|\x1b[ -/]*[0-~]/g;
+export function stripAnsi(text) { return text.replace(ANSI_SEQUENCE, ''); }
 export function digestLines(text, key = keyRegex()) {
-    return text.split(/[\r\n]+/).map(line => line.slice(0, 300)).filter(line => line.trim() && !/(?:it\/s|s\/it)\]/.test(line) && (key.lastIndex = 0, key.test(line)))
-        .map(line => line.replace(/[\x00-\x1f\x7f-\x9f]/g, ''));
+    return text.split(/[\r\n]+/).map(line => stripAnsi(line).replace(/[\x00-\x1f\x7f-\x9f]/g, '').slice(0, 300))
+        .filter(line => line.trim() && !/(?:it\/s|s\/it)\]/.test(line) && (key.lastIndex = 0, key.test(line)));
 }
 export function digestWriter(output, budget = 20 * 1024 * 1024) {
     const reserve = Math.min(65536, Math.floor(budget / 2));

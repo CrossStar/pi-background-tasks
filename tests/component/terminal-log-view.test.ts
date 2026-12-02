@@ -42,7 +42,9 @@ it('reads append-only bytes, bounds initial replay and resets after truncation',
     await appendFile(path, '\rnew\x1b[K');
     await view.read(path, 80);
     assert.equal(plain(view), 'new');
-    assert.equal((await view.read(path, 80)).bytesRead, 0);
+    const idle = await view.read(path, 80);
+    assert.equal(idle.newLines, 0);
+    assert.equal(idle.bytesRead, idle.totalBytes - 8, 'status reports replayed bytes, not bytes appended this tick');
     await writeFile(path, 'ok'); await view.read(path, 80);
     assert.equal(plain(view), 'ok');
     await writeFile(join(root, 'replacement'), 'replacement file');

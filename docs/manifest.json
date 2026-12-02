@@ -106,7 +106,7 @@
       "state": "stale-authored-prose"
     },
     {
-      "authored_body_sha256": "sha256:402cfd5f23140de12cadc02abd834978d438d950dcc50157391fa434f00814fd",
+      "authored_body_sha256": "sha256:ab6846757c7c8c774c6f7ebe70d21dde11afb9becb25e575a84d55a09f5f6deb",
       "covers_sources": [
         "src/persistent/client.ts",
         "src/persistent/cron.d.mts",

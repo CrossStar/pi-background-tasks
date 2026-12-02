@@ -77,7 +77,7 @@ export class TerminalLogView {
       this.offset += read.bytesRead;
       const lines = this.lines();
       if (this.omitted) lines.unshift(`[Earlier ${this.omitted} bytes were not replayed]`);
-      return { lines, newLines: bytes.subarray(0, read.bytesRead).filter(byte => byte === 10).length, bytesRead: read.bytesRead, totalBytes: info.size, truncated: this.omitted > 0 };
+      return { lines, newLines: bytes.subarray(0, read.bytesRead).filter(byte => byte === 10).length, bytesRead: this.offset - this.omitted, totalBytes: info.size, truncated: this.omitted > 0 };
     } finally { await file.close(); }
   }
 }

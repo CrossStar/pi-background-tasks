@@ -56,7 +56,7 @@ All open the same task manager when an interactive UI is available.
 
 ## Dock output detail
 
-The detail view follows a UI-only 128 KiB tail buffer, refreshes once per second while following, and shows 12 output lines. Scrolling up pauses following; reaching the bottom or pressing `r` resumes it.
+The detail view uses per-source terminal emulation with 5000 lines of scrollback and incremental reads capped at 128 KiB per refresh, refreshes once per second while following, and shows 12 output lines. Scrolling up pauses following; reaching the bottom or pressing `r` resumes it.
 
 ## Related docs
 

@@ -944,9 +944,9 @@ void describe('sdk', () => {
         const result = await readLogs.call(this, found, maxBytes, tail);
         return {...result, text: raw};
       };
-      assert.match(resultText(await exec(session, 'bg_logs', {taskId: task.id})), /评估\]? 2 \/ 4 50.00%/);
+      assert.match(resultText(await exec(session, 'bg_logs', {taskId: task.id})), /\[validation\] generated 2\/4/);
       const explicitDigest = resultText(await exec(session, 'bg_logs', {taskId: task.id, source: 'digest'}));
-      assert.match(explicitDigest, /评估/);
+      assert.match(explicitDigest, /\[trainer.log\] \[trainer.log\].*\[validation\] generated 2\/4/);
       assert.ok(explicitDigest.includes(notice), 'registry metadata must remain unchanged');
       assert.ok(resultText(await exec(session, 'bg_logs', {taskId: task.id, source: 'file-0'})).startsWith(raw + '\n\nLogs for '));
       digest = false;

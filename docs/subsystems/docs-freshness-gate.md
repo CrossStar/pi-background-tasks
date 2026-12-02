@@ -15,10 +15,10 @@ This authored section defines the boundary: documentation facts are extracted fr
 - Canonical package version: `2.8.0`
 - Governed markdown docs: 43
 - Public surfaces extracted: 24
-- Governed production sources: 38
+- Governed production sources: 39
 - Tool contracts extracted: 6
 - Schema IDs extracted: 7
-- Environment variable references extracted: 27
+- Environment variable references extracted: 28
 - Behavioral attestation receipts not passing: 8
 - Receipt store: `docs/attestations.json`
 

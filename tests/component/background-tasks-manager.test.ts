@@ -1,3 +1,4 @@
+import { TerminalLogView } from '../../src/ui/terminal-log-view.ts';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -278,7 +279,7 @@ void describe('BackgroundTasksManager component', () => {
       let rendered = stripAnsi(h.instance.render(100).join('\n'));
       assert.match(rendered, /CHECKPOINT start/);
       assert.doesNotMatch(rendered, /progress 1\/360/);
-      await writeFile(output, initial + '\r\x1b[32mprogress 3/360\x1b[0m\x1b[2J\x1b]0;hidden\nsecret\x07\x90payload\x9c\t\r');
+      await writeFile(output, initial + '\r\x1b[32mprogress 3/360\x1b[0m\x1b[K\x1b]0;hidden\nsecret\x07\x1bPpayload\x1b\\\t\r');
       await waitForText(/progress 3\/360/);
       rendered = stripAnsi(h.instance.render(100).join('\n'));
       assert.doesNotMatch(rendered, /progress 2\/360|hidden|secret|payload/);
@@ -674,19 +675,53 @@ void describe('BackgroundTasksManager component', () => {
     const h = manager({}, [t]);
     try {
       h.instance.handleInput('\r'); await new Promise(r => setTimeout(r, 30));
-      assert.match(stripAnsi(h.instance.render(160).join('\n')), /23:33:49 \[评估\] 1,600 \/ 51,713 3.09%/);
+      assert.match(stripAnsi(h.instance.render(160).join('\n')), /23:33:49 \[validation\] generated 1600\/51713/);
       h.instance.handleInput(']'); await new Promise(r => setTimeout(r, 30));
       assert.match(stripAnsi(h.instance.render(200).join('\n')), /StopLogitsTaskRunner pid=1708162/);
       assert.equal(await readFile(digest, 'utf8'), raw);
       h.instance.handleInput('m'); await new Promise(r => setTimeout(r, 30));
-      assert.match(stripAnsi(h.instance.render(200).join('\n')), /\[评估\] 1,600/);
+      assert.match(stripAnsi(h.instance.render(200).join('\n')), /\[validation\] generated 1600\/51713/);
     } finally { h.instance.dispose(); await rm(root, { recursive: true, force: true }); }
+  });
+
+  void it('merges final screens without allowing one source to erase another', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'bg-terminal-merge-'));
+    const first = join(root, 'first'), second = join(root, 'second');
+    await writeFile(first, 'FIRST retained');
+    await writeFile(second, 'old\x1b[2J\x1b[HSECOND final');
+    const t = task({outputAbsPath:first, sources:[
+      {id:'first',label:'first',kind:'file',location:'local',path:first},
+      {id:'second',label:'second',kind:'file',location:'local',path:second},
+    ]});
+    const h = manager({initialTaskId:t.id}, [t]);
+    try {
+      await new Promise(resolve => setTimeout(resolve, 40));
+      h.instance.handleInput('m');
+      await new Promise(resolve => setTimeout(resolve, 40));
+      const text = stripAnsi(h.instance.render(160).join('\n'));
+      assert.match(text, /\[first\] FIRST retained/);
+      assert.match(text, /\[second\] SECOND final/);
+    } finally { h.instance.dispose(); await rm(root, {recursive:true, force:true}); }
+  });
+
+  void it('falls back visibly when terminal emulation fails', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'bg-fallback-'));
+    const output = join(root, 'log'); await writeFile(output, 'verbatim (TaskRunner pid=42)');
+    const original = TerminalLogView.prototype.read;
+    TerminalLogView.prototype.read = async () => { throw new Error('injected failure'); };
+    const h = manager({ initialTaskId: 'b12345678' }, [task({ outputAbsPath: output })]);
+    try {
+      await new Promise(resolve => setTimeout(resolve, 50));
+      const text = stripAnsi(h.instance.render(160).join('\n'));
+      assert.match(text, /plain fallback/);
+      assert.match(text, /verbatim \(TaskRunner pid=42\)/);
+    } finally { h.instance.dispose(); TerminalLogView.prototype.read = original; await rm(root, {recursive:true, force:true}); }
   });
 
   void it('switches and merges sources with sanitized physical rows and pause/follow', async () => {
     const root = await mkdtemp(join(tmpdir(), 'bg-source-ui-'));
     const first = join(root, 'first'); const second = join(root, 'second');
-    await writeFile(first, 'digest\n'); await writeFile(second, Array.from({length: 40}, (_, i) => `step ${i}\u001b[2J`).join('\n'));
+    await writeFile(first, 'digest\n'); await writeFile(second, Array.from({length: 40}, (_, i) => `step ${i}\u001b[K`).join('\n'));
     const t = task({outputAbsPath:first, sources:[{id:'digest',label:'digest',kind:'digest',location:'local',path:first}, {id:'train',label:'train\nlabel',kind:'file',location:'remote',path:'/remote/log',mirrorPath:second,cachedAt:1,size:1000,ranges:[{start:900,end:1000}]}]});
     const h = manager({}, [t]);
     try {

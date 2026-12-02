@@ -19,6 +19,7 @@ This generated registry lists production environment-variable references, runtim
 | `ANTHROPIC_API_KEY` | remove | `src/core/attested-pi-run.ts:135` |
 | `ANTHROPIC_BASE_URL` | remove | `src/core/attested-pi-run.ts:135` |
 | `ComSpec` | read | `src/core/common.ts:704`<br>`src/core/common.ts:715` |
+| `NO_COLOR` | read | `src/ui/terminal-log-view.ts:6` |
 | `OPENAI_API_KEY` | remove | `src/core/attested-pi-run.ts:135` |
 | `OPENAI_BASE_URL` | remove | `src/core/attested-pi-run.ts:135` |
 | `OPENROUTER_API_KEY` | remove | `src/core/attested-pi-run.ts:135` |

@@ -83,7 +83,7 @@
       "state": "stale-authored-prose"
     },
     {
-      "authored_body_sha256": "sha256:d2012fa770d4b1b93c46482ddbb906846f9f1c882037801fc52b7f360145d281",
+      "authored_body_sha256": "sha256:fab37a621d2ddccedd5b18c6c072a75e2ad449e80709c4a3713b516956910811",
       "covers_sources": [
         "extensions/background-tasks.ts",
         "src/core/completion-receipt.ts",
@@ -96,7 +96,8 @@
         "src/ui/log-search.ts",
         "src/ui/sanitize-display.ts",
         "src/ui/schedule-presentation.ts",
-        "src/ui/scheduler-settings.ts"
+        "src/ui/scheduler-settings.ts",
+        "src/ui/terminal-log-view.ts"
       ],
       "doc_id": "subsystems/host-ui-and-telemetry",
       "rel": "docs/subsystems/host-ui-and-telemetry.md",
@@ -505,7 +506,8 @@
         "src/ui/log-search.ts",
         "src/ui/sanitize-display.ts",
         "src/ui/schedule-presentation.ts",
-        "src/ui/scheduler-settings.ts"
+        "src/ui/scheduler-settings.ts",
+        "src/ui/terminal-log-view.ts"
       ],
       "covers_surfaces": [
         "command:bg-scheduler"
@@ -1361,6 +1363,9 @@
       "subsystems/host-ui-and-telemetry"
     ],
     "src/ui/scheduler-settings.ts": [
+      "subsystems/host-ui-and-telemetry"
+    ],
+    "src/ui/terminal-log-view.ts": [
       "subsystems/host-ui-and-telemetry"
     ]
   },

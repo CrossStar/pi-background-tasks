@@ -5,7 +5,7 @@ mode: authored
 review_policy: behavioral
 stability: stable
 covers_surfaces: [command:bg-scheduler]
-covers_sources: [extensions/background-tasks.ts, src/core/completion-receipt.ts, src/core/update-check.ts, src/extension.ts, src/ui/background-tasks-manager.ts, src/ui/digest-presentation.ts, src/ui/display-settings.ts, src/ui/footer-display.ts, src/ui/log-search.ts, src/ui/sanitize-display.ts, src/ui/schedule-presentation.ts, src/ui/scheduler-settings.ts]
+covers_sources: [extensions/background-tasks.ts, src/core/completion-receipt.ts, src/core/update-check.ts, src/extension.ts, src/ui/background-tasks-manager.ts, src/ui/digest-presentation.ts, src/ui/display-settings.ts, src/ui/footer-display.ts, src/ui/log-search.ts, src/ui/sanitize-display.ts, src/ui/schedule-presentation.ts, src/ui/scheduler-settings.ts, src/ui/terminal-log-view.ts]
 ---
 # Host UI and telemetry
 
@@ -70,7 +70,6 @@ Detail output semantics:
 - scrolling up pauses follow and freezes the buffer;
 - reaching the bottom or pressing `r` or `f` resumes follow;
 - normalizes CRLF newlines and displays the latest carriage-return (`\r`) frame on each line, so single-line progress bars such as tqdm refresh instead of concatenating old frames; a trailing CR retains the visible frame until replacement text arrives;
-- this is a log viewer, not a full terminal emulator: cursor movement, erase commands, OSC/DCS payloads and other terminal controls are removed before layout; log ANSI styling is stripped, while the UI's own theme styling remains;
 - compact command previews and metadata are normalized to one physical row, including newline and tab whitespace, before measuring or truncating; full-command views retain explicit line breaks; original commands and log files remain unchanged for copying, rerunning and external viewing;
 - missing output files and read failures are displayed in the detail box.
 
@@ -127,4 +126,6 @@ Primary source ownership for this document is `extensions/background-tasks.ts`, 
 
 Omitting `source` selects the monitor digest when registered, otherwise shell command stdout/stderr. In task detail, `[` / `]` select sources and `m` merges them. Slurm RUNNING describes allocation state: an allocation held by `sleep infinity` can remain running after evaluation exits. The shell executor's terminal notification remains authoritative for its execution.
 
-Digest presentation follows the human log convention `HH:MM:SS [阶段] 内容`; recognized evaluation counters display as `HH:MM:SS [评估] count / total percentage`, preserving source provenance when needed. It cleans existing stored digests on read, without restarting monitors or changing raw source files. Progress reaching 100% is not a terminal success signal; no heartbeat, exit code, or completion is invented. Actual executor exit notifications remain authoritative. This is presentation guidance, not a requirement to add monitoring scripts.
+Digest presentation is content-neutral: it sanitizes terminal controls and displays the latest carriage-return frame, preserving process names, PIDs, source labels, timestamps, stage names and counters. It does not compute percentages, translate records or infer completion. Raw files remain unchanged. `bg_logs` stays plain text, with registry metadata and the source guide preserved.
+
+Detail logs use one headless terminal per source, with incremental reads capped at 128 KiB per refresh and 5000 lines of scrollback. Large initial files start at a bounded tail with an omitted-byte notice; if a producer gets more than four refresh budgets ahead, replay also skips to the bounded tail with the same notice instead of lagging. File replacement or shrink resets replay. Terminal cells produce only SGR styling; a non-empty NO_COLOR disables log styling (task manager chrome is unchanged). CR, erase and cursor movement update the screen. Width follows the pane; producer width assumptions may differ, and xterm may retain wrapping on the current cursor line after a resize. Merged sources remain separate terminals. Errors fall back to plain sanitized output with a notice. Closing or switching tasks disposes terminals. bg_logs remains plain text.

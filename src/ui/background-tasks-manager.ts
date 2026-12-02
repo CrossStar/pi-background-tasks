@@ -1,4 +1,4 @@
-import { formatDigestForDisplay } from './digest-presentation.ts';
+import { TerminalLogView, logColors } from './terminal-log-view.ts';
 import { sanitizeDisplay } from './sanitize-display.ts';
 import { existsSync } from 'node:fs';
 import { open, stat } from 'node:fs/promises';
@@ -187,6 +187,20 @@ export interface TaskManagerOptions {
 }
 
 export class BackgroundTasksManager implements Component {
+  private readonly terminals = new Map<string, TerminalLogView>();
+  private clearTerminals(): void { for (const view of this.terminals.values()) view.dispose(); this.terminals.clear(); }
+  private async terminalRead(path: string, limit: number, label = '', sourceId = 'primary') {
+    const key = JSON.stringify([path, sourceId]);
+    try {
+      let view = this.terminals.get(key);
+      if (!view) { view = new TerminalLogView(); this.terminals.set(key, view); }
+      return await view.read(path, Math.max(1, this.renderWidth - 6 - visibleWidth(label)), limit);
+    } catch {
+      this.terminals.get(key)?.dispose(); this.terminals.delete(key);
+      const read = await boundedRead(path, limit, true);
+      return { ...read, newLines: read.content.split('\n').length - 1, lines: ['[Terminal rendering unavailable; plain fallback]', ...toOutputLines(read.content)] };
+    }
+  }
   private commandTask: BgTask | undefined;
   private commandScroll = 0;
   private commandLineCount = 0;
@@ -266,6 +280,7 @@ export class BackgroundTasksManager implements Component {
 
   dispose(): void {
     this.disposed = true;
+    this.clearTerminals();
     this.readGeneration++;
     this.searchController?.abort();
     clearInterval(this.refreshTimer);
@@ -400,7 +415,9 @@ export class BackgroundTasksManager implements Component {
   render(width: number): string[] {
     this.logBounds = undefined;
     const boxWidth = Math.max(2, Math.min(width, 160));
+    const resized = this.renderWidth !== boxWidth;
     this.renderWidth = boxWidth;
+    if (resized) void this.refreshTail();
     if (this.commandTask) return this.renderCommand(boxWidth);
     return this.mode === 'detail' ? this.renderDetail(boxWidth) : this.renderList(boxWidth);
   }
@@ -498,6 +515,7 @@ export class BackgroundTasksManager implements Component {
   private handleDetailInput(data: string): void {
     const task = this.detailTask();
     if (matchesKey(data, 'left')) {
+      this.clearTerminals();
       this.mode = 'list';
       this.previewId = undefined;
       this.detailTaskId = undefined;
@@ -563,6 +581,7 @@ export class BackgroundTasksManager implements Component {
   }
 
   private openDetail(taskId: string): void {
+    this.clearTerminals();
     this.readGeneration++;
     this.searchController?.abort();
     this.searchMessage = '';
@@ -683,10 +702,10 @@ export class BackgroundTasksManager implements Component {
     this.reading = true;
     try {
       if (this.sourceSelection && task.sources?.length) {
-        if (!this.detailFollow) return;
         const sources = task.sources.filter(source => !source.pattern && (this.sourceSelection === '*' || source.id === this.sourceSelection));
         const rows: string[] = [];
-        let bytesRead = 0, totalBytes = 0;
+        let bytesRead = 0, totalBytes = 0, newLines = 0;
+        let truncated = false;
         for (const source of sources) {
           rows.push(`[${source.label}] ${source.cachedAt ? `cached as of ${new Date(source.cachedAt).toISOString()}` : 'local source'} · [ ] switch · m merged`);
           if (source.readError) rows.push(`[${source.label}] refresh error: ${source.readError}`);
@@ -694,16 +713,18 @@ export class BackgroundTasksManager implements Component {
           try {
             const file = source.mirrorPath ?? (source.location === 'local' ? source.path : undefined);
             if (!file) throw new Error('No cached mirror available');
-            const read = await boundedRead(file, Math.max(1, Math.floor(DETAIL_TAIL_BYTES / sources.length)), true);
-            bytesRead += read.bytesRead; totalBytes += read.totalBytes;
-            if (read.truncated) rows.push(`[${source.label}] display begins at mirror byte ${read.totalBytes - read.bytesRead}; earlier bytes omitted`);
-            rows.push(...toOutputLines(source.kind === 'digest' ? formatDigestForDisplay(read.content) : read.content).map(line => `[${sanitizeDisplay(source.label)}] ${line}`));
+            const read = await this.terminalRead(file, Math.max(1, Math.floor(DETAIL_TAIL_BYTES / sources.length)), `[${sanitizeDisplay(source.label)}] `, source.id);
+            bytesRead += read.bytesRead; totalBytes += read.totalBytes; newLines += read.newLines;
+            truncated ||= read.truncated;
+            rows.push(...read.lines.map(line => `[${sanitizeDisplay(source.label)}] ${line}`));
           } catch (error) { rows.push(`[${source.label}] ${String(error)}`); }
         }
         if (!current()) return;
-        this.detailLines = rows.map(row => sanitizeDisplay(row));
+        if (!this.detailFollow) { this.pendingLines += newLines; this.tailTotalBytes = totalBytes; return; }
+        this.pendingLines = 0;
+        this.detailLines = rows.map(row => sanitizeDisplay(row, logColors()));
         this.tailBytesRead = bytesRead; this.tailTotalBytes = totalBytes;
-        this.tailTruncated = bytesRead < totalBytes;
+        this.tailTruncated = truncated;
         this.tailError = undefined;
         return;
       }
@@ -740,10 +761,9 @@ export class BackgroundTasksManager implements Component {
         this.tui.requestRender();
         return;
       }
-      const read = await boundedRead(task.outputAbsPath, DETAIL_TAIL_BYTES, true);
+      const read = await this.terminalRead(task.outputAbsPath, DETAIL_TAIL_BYTES);
       if (!current() || !this.detailFollow) return;
-      const isDigest = task.sources?.some(source => source.kind === 'digest' && (source.mirrorPath ?? source.path) === task.outputAbsPath);
-      this.detailLines = toOutputLines(isDigest ? formatDigestForDisplay(read.content) : read.content);
+      this.detailLines = read.lines;
       this.observedBytes = read.totalBytes;
       this.pendingLines = 0;
       this.tailBytesRead = read.bytesRead;
@@ -820,6 +840,7 @@ export class BackgroundTasksManager implements Component {
 
   private preview(task: BgTask | undefined, width: number): string[] {
     if (task?.id !== this.previewId) {
+      this.clearTerminals();
       this.previewId = task?.id;
       this.detailTaskId = task?.id;
       this.readGeneration++;
@@ -1086,7 +1107,7 @@ export class BackgroundTasksManager implements Component {
       const maxTop = Math.max(0, this.detailLines.length - this.outputRows);
       const start = this.detailFollow ? maxTop : Math.min(this.detailScrollTop, maxTop);
       const windowLines = this.detailLines.slice(start, start + this.outputRows);
-      for (const line of windowLines) lines.push(row(this.theme.fg('toolOutput', sanitizeDisplay(line))));
+      for (const line of windowLines) lines.push(row(sanitizeDisplay(line, logColors())));
     }
     while (lines.length < this.outputRows + 1) lines.push(row());
     lines.push(bottom);
@@ -1102,7 +1123,7 @@ export class BackgroundTasksManager implements Component {
       const end = Math.min(total, start + this.outputRows);
       return `paused · ${this.pendingLines} new lines${this.observedBytes < this.tailTotalBytes ? '+' : ''} · lines ${formatCount(start + 1)}\u2013${formatCount(end)} of ${formatCount(total)} · ↑/↓ PgUp/PgDn scroll · ↓ at bottom follows`;
     }
-    const suffix = this.tailTruncated ? ` of ${formatSize(this.tailTotalBytes)}` : '';
+    const suffix = this.tailTruncated ? ` of ${formatSize(this.tailTotalBytes)} · earlier bytes not replayed` : '';
     return `following tail ${formatSize(this.tailBytesRead)}${suffix} · ↑ scroll`;
   }
 }

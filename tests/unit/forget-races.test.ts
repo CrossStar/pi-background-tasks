@@ -275,3 +275,54 @@ test('detaching during a log request discards chunk and stops subsequent remote 
     assert.equal((await readFile(join(remote.root, 'one.output'))).length, 0);
   } finally { await rm(cwd, { recursive: true, force: true }); }
 });
+
+for (const outcome of ['same', 'rebound', 'failure'] as const) test(`force pending admission detaches without cancel or stale revival: ${outcome}`, async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'force-admission-'));
+  const response = deferred<TaskRecord>();
+  const entered = deferred<void>();
+  let calls = 0;
+  let listed: TaskRecord[] = [];
+  const provider = { id: 'ssh', cwd: '/remote', spawn() { throw Error('spawn'); }, persistent: {
+    async list() { return Object.assign(listed, { diagnostics: [] }); },
+    async start() { entered.resolve(); return response.promise; },
+    async get() { calls++; throw Error('offline'); },
+    async cancel() { calls++; throw Error('cancel'); },
+    async logs() { calls++; throw Error('logs'); },
+  } };
+  const ctx = { cwd, sessionId: 'owner', modelRegistry: { getAll: () => [] } };
+  const registry = new BackgroundTaskRegistry({ makeTaskId: () => 'one', resolveExecution: () => provider, sendCompletionNotification() { throw Error('notify'); } });
+  try {
+    const starting = registry.startTask(ctx, 'attach', { slurm: { jobId: '42' } });
+    await entered.promise;
+    const task = registry.allTasks()[0]!;
+    await assert.rejects(registry.forgetTask(ctx, 'one'), /not confirmed/);
+    await assert.rejects(registry.forgetTask({ ...ctx, sessionId: 'foreign' }, 'one', { force: true }), /session mismatch/);
+    await assert.rejects(registry.forgetTask(ctx, 'on', { force: true }), /Exact/);
+    await assert.rejects(registry.forgetTask({ ...ctx, cwd: join(cwd, 'other') }, 'one', { force: true }));
+    assert.ok(task.execution);
+    const endpoint = task.execution.id;
+    task.execution.id = 'foreign-endpoint';
+    await assert.rejects(registry.forgetTask(ctx, 'one', { force: true }), /identity mismatch/);
+    task.execution.id = endpoint;
+    const remoteCwd = task.execution.cwd;
+    assert.ok(remoteCwd);
+    task.execution.cwd = '/foreign';
+    await assert.rejects(registry.forgetTask(ctx, 'one', { force: true }), /identity mismatch/);
+    task.execution.cwd = remoteCwd;
+    const result = await registry.forgetTask(ctx, 'one', { force: true });
+    assert.equal(result.admissionForgotten, true);
+    const state = Reflect.get(process, Symbol.for('pi-background-tasks.monitor-state.v2'));
+    assert.equal(state.pending.has(task), false);
+    if (outcome === 'failure') response.reject(Error('offline'));
+    else response.resolve(record(outcome === 'rebound' ? 'other-id' : 'one'));
+    await starting;
+    assert.equal(registry.allTasks().length, 0);
+    assert.equal(task.status, 'running');
+    assert.equal(calls, 0);
+    // No exclusion based on the provisional timestamp: later real discovery is allowed.
+    listed = [record('one')];
+    await registry.restoreRemoteTasks(ctx);
+    assert.equal(registry.allTasks().length, 1);
+    await registry.allTasks()[0]?.metadataWriteChain;
+  } finally { registry.detachHost(); await rm(cwd, { recursive: true, force: true }); }
+});

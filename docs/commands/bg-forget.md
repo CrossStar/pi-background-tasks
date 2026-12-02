@@ -14,7 +14,7 @@ Forget local monitoring of one persistent remote task without stopping it.
 ## Usage
 
 ```text
-/bg_forget <exact-task-id>
+/bg_forget <exact-task-id> [--force]
 ```
 
 Use the complete ID shown by `/jobs` or `/tasks`. Prefixes and multiple IDs are not accepted. The task must belong to the current Pi session and have a captured persistent external execution identity. Local tasks and legacy spawn-only remote tasks are not eligible.
@@ -27,7 +27,7 @@ Missing records, ENOENT, disconnections and transient query failures never autom
 
 ## Errors
 
-An unknown or partial ID, foreign owner, unsupported execution type, or failure to persist the local exclusion is reported explicitly. If persistence fails, monitoring remains in place. An admission still awaiting its first confirmed remote record cannot be forgotten, because its provisional timestamp is not a reliable task identity. For monitors retained from older extension versions, the command uses the validated in-memory monitor and captured client identity. Neither the remote `record.json` nor local `.output.json` is required. The exclusion retains the exact in-memory start timestamp; it is not an ID-wide exclusion and does not suppress a subsequently discovered task with a different timestamp. It does not recreate missing metadata.
+An unknown or partial ID, foreign owner, unsupported execution type, or failure to persist the local exclusion is reported explicitly. If persistence fails, monitoring remains in place. An admission still awaiting its first confirmed remote record requires explicit `--force`. This removes only the pending in-memory monitor and blocks its in-flight admission response from reattaching it. No durable exclusion is written: the provisional start timestamp cannot identify the actual remote incarnation. Later discovery of a valid remote record may restore monitoring. `--force` retains all owner, endpoint, working-directory and exact-ID checks; confirmed monitors retain normal durable exclusion behavior. For monitors retained from older extension versions, the command uses the validated in-memory monitor and captured client identity. Neither the remote `record.json` nor local `.output.json` is required. The exclusion retains the exact in-memory start timestamp; it is not an ID-wide exclusion and does not suppress a subsequently discovered task with a different timestamp. It does not recreate missing metadata.
 
 ## Loading the feature
 

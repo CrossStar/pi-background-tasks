@@ -837,15 +837,15 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
   pi.registerCommand('bg_forget', {
     description: 'Forget one persistent remote task monitor by exact ID without stopping the task',
     handler: async (args, ctx) => {
-      const id = args.trim();
-      if (!id || /\s/.test(id)) {
-        ctx.ui.notify('Usage: /bg_forget <exact-task-id>. Forgetting monitoring does not stop the remote task.', 'error');
+      const [id, flag, ...extra] = args.trim().split(/\s+/);
+      if (!id || id === '--force' || (flag !== undefined && flag !== '--force') || extra.length) {
+        ctx.ui.notify('Usage: /bg_forget <exact-task-id> [--force]. Forgetting monitoring does not stop the remote task.', 'error');
         return;
       }
       try {
-        await registry.forgetTask(backgroundTaskContext(ctx), id);
+        const result = await registry.forgetTask(backgroundTaskContext(ctx), id, { force: flag === '--force' });
         updateUi(ctx);
-        ctx.ui.notify(`Forgot local monitoring for ${id}. This does not stop the remote task. Historical logs are retained.`, 'info');
+        ctx.ui.notify(`Forgot local monitoring for ${id}. This does not stop the remote task. Historical logs are retained.${result.admissionForgotten ? ' Unconfirmed admission removed from memory only; no durable exclusion was written. Later discovery of a real remote record may restore monitoring.' : ''}`, 'info');
       } catch (error) {
         ctx.ui.notify(`Could not forget local monitoring: ${error instanceof Error ? error.message : String(error)}`, 'error');
       }

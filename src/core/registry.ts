@@ -916,7 +916,7 @@ export class BackgroundTaskRegistry {
     }
   }
 
-  async forgetTask(ctx: BackgroundTaskContext, exactFullId: string): Promise<BgTaskSnapshot> {
+  async forgetTask(ctx: BackgroundTaskContext, exactFullId: string, options: { force?: boolean } = {}): Promise<BgTaskSnapshot & { admissionForgotten?: boolean }> {
     if (!this.matchesSession(ctx)) throw new Error('Background registry session mismatch');
     const task = this.tasks.get(exactFullId);
     if (!task || task.execution?.kind !== 'external' || task.lifetime !== 'persistent') throw new Error('Exact persistent external task ID required');
@@ -924,7 +924,8 @@ export class BackgroundTaskRegistry {
     const owner = this.ownerSession;
     if (!owner || task.ownerSession !== owner || !this.durableTasks.has(task) || !client?.root ||
         client.id !== task.execution.id || client.cwd !== task.execution.cwd || !client.cwd) throw new Error('Captured remote monitor identity mismatch');
-    if (pendingRemoteAdmissions.has(task)) throw new Error('Remote admission identity is not confirmed; wait for a valid remote record before forgetting');
+    const pendingAdmission = pendingRemoteAdmissions.has(task);
+    if (pendingAdmission && !options.force) throw new Error('Remote admission identity is not confirmed; wait for a valid remote record before forgetting, or use --force for memory-only removal');
     const root = client.root;
     const localCwd = resolve(ctx.cwd);
     const expectedRoot = join(localCwd, '.pi', 'tasks', 'remote', createHash('sha256').update(JSON.stringify([client.id, client.cwd, owner])).digest('hex'));
@@ -935,7 +936,9 @@ export class BackgroundTaskRegistry {
     if (!/^[\w-]{1,100}$/.test(task.id) || !Number.isFinite(task.startTime)) {
       throw new Error('Captured remote monitor incarnation is invalid');
     }
-    await monitorExclusion(root, localCwd, owner, task.execution.id, client.cwd, task.id, task.startTime).persist();
+    // A provisional admission timestamp cannot safely identify a remote incarnation.
+    if (!pendingAdmission) await monitorExclusion(root, localCwd, owner, task.execution.id, client.cwd, task.id, task.startTime).persist();
+    pendingRemoteAdmissions.delete(task);
     if (this.tasks.get(task.id) === task) {
       client.release?.(task.id);
       this.durableTasks.delete(task);
@@ -947,7 +950,7 @@ export class BackgroundTaskRegistry {
       this.durableRefreshFailures.delete(task);
       this.onChange();
     }
-    return snapshot(task);
+    return { ...snapshot(task), ...(pendingAdmission ? { admissionForgotten: true } : {}) };
   }
 
   allTasks(): BgTask[] {
@@ -1325,6 +1328,9 @@ export class BackgroundTaskRegistry {
           command: normalizedCommand, description, sources: options.sources, slurm: options.slurm, timeoutSeconds: timeoutSeconds ?? 0,
           maxOutputBytes: this.maxOutputBytes, ownerSession,
           notifyOnCompletion: task.notifyOnCompletion, triggerOnCompletion: task.triggerOnCompletion });
+        // A forced forget may have detached this admission while start was pending.
+        // Check before the Slurm ID rebinding path can insert it again.
+        if (this.tasks.get(task.id) !== task) return task;
         if (record.id !== id) {
           if (!options.slurm) throw new Error('Remote task ID mismatch');
           this.tasks.delete(id);

@@ -89,3 +89,107 @@ test('registry publishes cached output and restored records with missing flags s
     await rm(cwd, { recursive: true, force: true });
   }
 });
+
+
+test('existing monitor rebinds current API without replacing task or churning clients', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'bg-rebind-'));
+  const calls: string[] = [];
+  const record: TaskRecord = { ownerSession: 'owner', id: 'rebind', cwd: '/remote', name: 'task', command: 'cmd', status: 'running', startedAt: 1, outputFile: '/remote/output', outputBytes: 0 };
+  const api = (label: string) => ({
+    async start() { throw Error('must not replay'); },
+    async get() { calls.push(label + ':get'); return record; },
+    async cancel() { calls.push(label + ':cancel'); return {...record, status: 'killed' as const}; },
+    async list() { return Object.assign([record], {diagnostics: []}); },
+    async logs() { calls.push(label + ':logs'); return {data: '', size: 0, nextOffset: 0, eof: true}; },
+  });
+  const provider = {id: 'ssh', cwd: '/remote', persistent: api('old'), spawn() { throw Error('spawn'); }};
+  const ctx = {cwd, sessionId: 'owner', modelRegistry: {getAll: () => []}};
+  const registry = new BackgroundTaskRegistry({resolveExecution: () => provider, sendCompletionNotification() {}});
+  try {
+    await registry.restoreRemoteTasks(ctx);
+    const task = registry.resolveTask('rebind');
+    const waiters = task.waiters;
+    const clients: unknown = Reflect.get(registry, 'taskClients');
+    assert.ok(clients instanceof WeakMap);
+    const old: unknown = clients.get(task);
+    provider.persistent = api('new');
+    provider.id = 'other';
+    registry.upgradeRemoteMonitors();
+    assert.equal(clients.get(task), old);
+    provider.id = 'ssh';
+    provider.cwd = '/other';
+    registry.upgradeRemoteMonitors();
+    assert.equal(clients.get(task), old);
+    provider.cwd = '/remote';
+    task.ownerSession = 'other';
+    registry.upgradeRemoteMonitors();
+    assert.equal(clients.get(task), old);
+    task.ownerSession = 'owner';
+    assert.ok(typeof old === 'object' && old !== null && 'root' in old);
+    const root = old.root;
+    Reflect.set(old, 'root', join(cwd, 'wrong'));
+    registry.upgradeRemoteMonitors();
+    assert.equal(clients.get(task), old);
+    Reflect.set(old, 'root', root);
+    registry.upgradeRemoteMonitors();
+    const current: unknown = clients.get(task);
+    assert.notEqual(current, old);
+    await registry.restoreRemoteTasks(ctx);
+    registry.upgradeRemoteMonitors();
+    assert.equal(clients.get(task), current);
+    assert.equal(registry.resolveTask('rebind'), task);
+    assert.equal(task.startTime, 1);
+    assert.equal(task.waiters, waiters);
+    assert.ok(typeof current === 'object' && current !== null && 'get' in current && typeof current.get === 'function');
+    calls.length = 0;
+    await current.get(task.id);
+    await registry.stopTask(task, 'user');
+    assert.ok(calls.includes('new:get'));
+    assert.ok(calls.includes('new:cancel'));
+    assert.ok(calls.every(call => call.startsWith('new:')));
+  } finally { registry.detachHost(); await rm(cwd, {recursive: true, force: true}); }
+});
+
+test('legacy client without a shared queue drains before the replacement syncs', async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'bg-rebind-legacy-'));
+  const order: string[] = [];
+  const record: TaskRecord = { ownerSession: 'owner', id: 'legacy-q', cwd: '/remote', name: 'task', command: 'cmd', status: 'running', startedAt: 1, outputFile: '/remote/output', outputBytes: 0 };
+  const api = (label: string) => ({
+    async start() { throw Error('must not replay'); },
+    async get() { order.push(label + ':get'); return record; },
+    async cancel() { throw Error('must not cancel'); },
+    async list() { return Object.assign([record], {diagnostics: []}); },
+    async logs() { return {data: '', size: 0, nextOffset: 0, eof: true}; },
+  });
+  const provider = {id: 'ssh', cwd: '/remote', persistent: api('old'), spawn() { throw Error('spawn'); }};
+  const ctx = {cwd, sessionId: 'owner', modelRegistry: {getAll: () => []}};
+  const registry = new BackgroundTaskRegistry({resolveExecution: () => provider, sendCompletionNotification() {}});
+  try {
+    await registry.restoreRemoteTasks(ctx);
+    const task = registry.resolveTask('legacy-q');
+    const clients: unknown = Reflect.get(registry, 'taskClients');
+    assert.ok(clients instanceof WeakMap);
+    const old: unknown = clients.get(task);
+    assert.ok(typeof old === 'object' && old !== null && 'get' in old && typeof old.get === 'function');
+    // Simulate a client from a release that did not expose its queue, with a sync in flight.
+    let finishOld: () => void = () => {};
+    const inFlight = new Promise<void>(resolve => { finishOld = resolve; });
+    const legacyGet = old.get;
+    const legacy = {...old, pending: undefined, get: async (id: string) => { order.push('old:drain-start'); await inFlight; order.push('old:drain-end'); return legacyGet(id); }};
+    clients.set(task, legacy);
+    order.length = 0;
+    provider.persistent = api('new');
+    registry.upgradeRemoteMonitors();
+    const current: unknown = clients.get(task);
+    assert.notEqual(current, legacy);
+    assert.ok(typeof current === 'object' && current !== null && 'adapt' in current && typeof current.adapt === 'function');
+    let settled = false;
+    const synced = Promise.resolve(current.adapt(record)).then(() => { settled = true; order.push('new:synced'); });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(order[0], 'old:drain-start');
+    assert.equal(settled, false, 'replacement sync must wait for the legacy in-flight operation');
+    finishOld();
+    await synced;
+    assert.ok(order.indexOf('old:drain-end') < order.indexOf('new:synced'));
+  } finally { registry.detachHost(); await rm(cwd, {recursive: true, force: true}); }
+});

@@ -118,3 +118,9 @@ Windows never falls back to root-only `child.kill` for tree termination. The tas
 ## Source ownership/reference
 
 Primary source ownership for this document is `src/core/common.ts`, `src/core/registry.ts`, and `src/core/windows-taskkill.ts`.
+
+## Operational runtime upgrade order
+
+After updating the plugin, every Pi process connected to the remote must `/reload` or exit. Reloaded sessions rebind existing monitors to the current provider runtime without restarting tasks or replaying commands. Route, remote cwd, owner and cache root must match; discovery retries the rebind when SSH becomes ready later. Unreloaded processes cannot be repaired by this code. Replacement clients share the per-task synchronization queue so mirror appends stay serialized. A client from a release without an exposed queue is drained first: its `get` joins any in-flight sync, and the replacement's first sync waits behind it. That drain makes one final request through the old runtime's bridge; if no daemon is running at that moment, that old bridge may still start its own daemon, so stop the old daemon only after the rebind.
+
+Before stopping the old daemon, sample `ps -u "$USER" -o args | grep 'background-tasks-runtime/.*/remote-bridge.mjs'` over about 15 seconds and confirm that only the current runtime hash appears. Once no old-runtime bridges remain active, send one SIGTERM to the old daemon PID. Detached supervisors and tasks continue; the next request starts the current daemon.

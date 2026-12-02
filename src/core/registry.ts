@@ -2,7 +2,7 @@ import { monitorExclusion } from './monitor-exclusion.ts';
 import { dirname } from 'node:path';
 import { captureRemote } from './remote-persistent.ts';
 import * as durable from '../persistent/client.ts';
-import type { BackgroundExecutionResolver } from './execution-backend.ts';
+import type { BackgroundExecutionProvider, BackgroundExecutionResolver } from './execution-backend.ts';
 import { spawn as nodeSpawn, type SpawnOptions } from 'node:child_process';
 import { randomBytes, createHash } from 'node:crypto';
 import { createWriteStream, existsSync } from 'node:fs';
@@ -771,7 +771,7 @@ function isCapabilityRejection(error: unknown): error is Error {
 }
 
 export class BackgroundTaskRegistry {
-  private readonly taskClients = new WeakMap<BgTask, Pick<ReturnType<typeof durable.createClient>, 'get' | 'cancel'> & Partial<Pick<NonNullable<ReturnType<typeof captureRemote>>, 'id' | 'cwd' | 'root' | 'api' | 'release'>>>();
+  private readonly taskClients = new WeakMap<BgTask, Pick<ReturnType<typeof durable.createClient>, 'get' | 'cancel'> & Partial<Pick<NonNullable<ReturnType<typeof captureRemote>>, 'id' | 'cwd' | 'root' | 'api' | 'release' | 'source' | 'pending'>>>();
   private readonly durableClient: ReturnType<typeof durable.createClient>;
   private readonly durableEnabled: boolean;
   private readonly restoredDurable = new WeakSet<BgTask>();
@@ -911,14 +911,42 @@ export class BackgroundTaskRegistry {
   upgradeRemoteMonitors(): void {
     for (const task of this.tasks.values()) {
       const client = this.taskClients.get(task);
-      if (!client?.api || !client.id || !client.cwd || !client.root || !task.ownerSession || task.execution?.kind !== 'external') continue;
-      const localCwd = resolve(client.root, '../../../../');
-      const id = client.id;
-      const cwd = client.cwd;
-      const remote = captureRemote({ id, cwd, persistent: client.api, spawn() { throw new Error('Captured persistent monitor cannot spawn'); } }, localCwd, this.maxOutputBytes, task.ownerSession,
-        record => this.tasks.get(task.id) !== task || task.ownerSession !== record.ownerSession || task.execution?.id !== id || task.execution.cwd !== cwd || record.cwd !== cwd || (!pendingRemoteAdmissions.has(task) && task.startTime !== record.startedAt));
-      if (remote && remote.root === client.root) this.taskClients.set(task, remote);
+      if (!client?.root) continue;
+      let provider: BackgroundExecutionProvider | undefined;
+      // During handoff the SSH hook can still be detached. Discovery retries
+      // once the replacement host advertises its runtime bundle.
+      try { provider = this.resolveExecution?.(); } catch { continue; }
+      if (!provider?.persistent) continue;
+      this.rebindRemoteMonitor(task, provider, resolve(client.root, '../../../../'));
     }
+  }
+
+  private rebindRemoteMonitor(task: BgTask, provider: BackgroundExecutionProvider, localCwd: string): void {
+    const client = this.taskClients.get(task);
+    const owner = this.ownerSession;
+    if (!client?.api || !owner || task.ownerSession !== owner || task.execution?.kind !== 'external' ||
+        provider.id !== task.execution.id || provider.id !== client.id ||
+        provider.cwd !== task.execution.cwd || provider.cwd !== client.cwd || !provider.persistent ||
+        client.source === provider.persistent) return;
+    const root = join(localCwd, '.pi', 'tasks', 'remote', createHash('sha256').update(JSON.stringify([provider.id, provider.cwd, owner])).digest('hex'));
+    if (root !== client.root || dirname(task.outputAbsPath) !== root) return;
+    // Clients from releases before the shared queue cannot hand over their queue.
+    // Their get() joins the in-flight mirror sync, so the first sync of the
+    // replacement waits behind it instead of appending the same bytes twice.
+    let queue = client.pending;
+    if (!queue) {
+      queue = new Map<string, Promise<unknown>>();
+      const drain = client.get(task.id, owner);
+      drain.catch(() => undefined);
+      queue.set(task.id, drain);
+    }
+    const remote = captureRemote(provider, localCwd, this.maxOutputBytes, owner,
+      record => this.tasks.get(task.id) !== task || task.ownerSession !== record.ownerSession ||
+        task.execution?.id !== provider.id || task.execution?.cwd !== record.cwd ||
+        (!pendingRemoteAdmissions.has(task) && task.startTime !== record.startedAt), queue);
+    if (!remote) return;
+    this.taskClients.set(task, remote);
+    client.release?.(task.id);
   }
 
   async forgetTask(ctx: BackgroundTaskContext, exactFullId: string, options: { force?: boolean } = {}): Promise<BgTaskSnapshot & { admissionForgotten?: boolean }> {
@@ -1028,6 +1056,10 @@ export class BackgroundTaskRegistry {
       if (existing) {
         if (existing.execution?.kind !== 'external' || existing.execution.id !== remote.id || existing.execution.cwd !== remote.cwd)
           throw new Error(`Remote task ID collision: ${record.id}`);
+        if (existing.ownerSession === record.ownerSession &&
+            (pendingRemoteAdmissions.has(existing) || existing.startTime === record.startedAt) && provider) {
+          this.rebindRemoteMonitor(existing, provider, resolve(ctx.cwd));
+        }
         continue;
       }
       const task: BgTask = { ownerSession: record.ownerSession, id: record.id, name: record.name, command: record.command,
@@ -1348,8 +1380,8 @@ export class BackgroundTaskRegistry {
             descriptor.cwd = record.cwd;
             task.cwd = record.cwd;
             const original = remote;
-            const rebound = captureRemote({id: original.id, cwd: record.cwd, persistent: original.api, spawn() { throw new Error('Persistent monitor cannot spawn'); }}, admittedCwd, this.maxOutputBytes, ownerSession,
-              value => this.tasks.get(value.id) !== task || task.ownerSession !== value.ownerSession || (!pendingRemoteAdmissions.has(task) && task.startTime !== value.startedAt));
+            const rebound = captureRemote({id: original.id, cwd: record.cwd, persistent: this.taskClients.get(task)?.source ?? original.source ?? original.api, spawn() { throw new Error('Persistent monitor cannot spawn'); }}, admittedCwd, this.maxOutputBytes, ownerSession,
+              value => this.tasks.get(value.id) !== task || task.ownerSession !== value.ownerSession || (!pendingRemoteAdmissions.has(task) && task.startTime !== value.startedAt), original.pending);
             if (!rebound) throw new Error('Persistent monitor client unavailable');
             remote = rebound;
             this.taskClients.set(task, remote);

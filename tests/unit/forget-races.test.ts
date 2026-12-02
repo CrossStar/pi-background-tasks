@@ -170,6 +170,7 @@ test('reload rewraps a legacy captured adapter and ignores its delayed response'
     const task = registry.allTasks()[0]!;
     await task.metadataWriteChain;
     const legacy = captureRemote(provider, cwd, 100000, 'owner')!;
+    Reflect.deleteProperty(legacy, 'source');
     const clients: unknown = Reflect.get(registry, 'taskClients');
     assert.ok(clients instanceof WeakMap);
     clients.set(task, legacy);

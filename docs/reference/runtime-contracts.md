@@ -36,8 +36,8 @@ This generated registry lists production environment-variable references, runtim
 | `PI_BG_REGISTRY_URL` | read | `src/extension.ts:650` |
 | `PI_BG_SHELL` | read | `src/core/common.ts:700` |
 | `PI_BG_SHELL_PATH` | read | `src/core/common.ts:701` |
-| `PI_BG_SOURCE_HEAD_BYTES` | read | `src/core/remote-persistent.ts:79` |
-| `PI_BG_SOURCE_TAIL_BYTES` | read | `src/core/remote-persistent.ts:78` |
+| `PI_BG_SOURCE_HEAD_BYTES` | read | `src/core/remote-persistent.ts:78` |
+| `PI_BG_SOURCE_TAIL_BYTES` | read | `src/core/remote-persistent.ts:77` |
 | `PI_CACHE_RETENTION` | read | `src/core/anthropic-attribution.ts:587` |
 | `PI_OFFLINE` | read | `src/extension.ts:642` |
 | `PIPELINE_ANTHROPIC_ATTRIBUTION_AUDIT_PATH` | read | `src/core/anthropic-attribution.ts:1013` |
@@ -49,10 +49,10 @@ This generated registry lists production environment-variable references, runtim
 
 | Kind | Path/artifact | Provenance |
 | --- | --- | --- |
-| directory | `.pi/tasks/<session-id>-<pid>/` | `src/core/registry.ts:974` |
+| directory | `.pi/tasks/<session-id>-<pid>/` | `src/core/registry.ts:1002` |
 | task-file | `.pi/tasks/<session-id>-<pid>/<task-id>.attestation.json` | `src/core/attested-pi-run.ts:592` |
-| task-file | `.pi/tasks/<session-id>-<pid>/<task-id>.json` | `src/core/registry.ts:1213` |
-| task-file | `.pi/tasks/<session-id>-<pid>/<task-id>.output` | `src/core/registry.ts:1277` |
+| task-file | `.pi/tasks/<session-id>-<pid>/<task-id>.json` | `src/core/registry.ts:1245` |
+| task-file | `.pi/tasks/<session-id>-<pid>/<task-id>.output` | `src/core/registry.ts:1309` |
 | task-file | `.pi/tasks/<session-id>-<pid>/<task-id>.pi-events.jsonl` | `src/core/attested-pi-run.ts:589` |
 | task-file | `.pi/tasks/<session-id>-<pid>/<task-id>.pi-telemetry-wrapper.cjs` | `src/core/attested-pi-run.ts:591` |
 | task-file | `.pi/tasks/<session-id>-<pid>/<task-id>.stderr` | `src/core/attested-pi-run.ts:590` |

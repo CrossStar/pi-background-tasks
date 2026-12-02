@@ -7,7 +7,7 @@ import type { BackgroundExecutionProvider, PersistentRemoteExecution } from './e
 import type { TaskRecord } from '../persistent/client.ts';
 
 /** Capture every method before the first asynchronous admission operation. */
-export function captureRemote(provider: BackgroundExecutionProvider, localCwd: string, cap: number, ownerSession: string, detached: (record: TaskRecord) => boolean = () => false) {
+export function captureRemote(provider: BackgroundExecutionProvider, localCwd: string, cap: number, ownerSession: string, detached: (record: TaskRecord) => boolean = () => false, pending = new Map<string, Promise<unknown>>()) {
   if (!provider.persistent) return undefined;
   const id = provider.id;
   const cwd = provider.cwd;
@@ -22,7 +22,6 @@ export function captureRemote(provider: BackgroundExecutionProvider, localCwd: s
     list: source.list.bind(source), cancel: source.cancel.bind(source), logs: source.logs.bind(source),
   };
   const root = join(localCwd, '.pi', 'tasks', 'remote', createHash('sha256').update(JSON.stringify([id, cwd, ownerSession])).digest('hex'));
-  const pending = new Map<string, Promise<TaskRecord>>();
   const windows = new Map<string, {identity: unknown; size: number; blocks: Array<{start: number; bytes: Buffer}>}>();
   let generation = 0;
   const release = (taskId?: string) => { generation++; for (const key of windows.keys()) if (!taskId || key.startsWith(taskId + ':')) windows.delete(key); };
@@ -138,5 +137,5 @@ export function captureRemote(provider: BackgroundExecutionProvider, localCwd: s
     if (record.id !== taskId) throw new Error('Remote task ID mismatch');
     return adapt(record);
   }
-  return { release, cachedWindowCount: () => windows.size, id, cwd, root, api, adapt, get: (taskId: string, _ownerSession?: string) => query(taskId), cancel: (taskId: string, _ownerSession?: string) => query(taskId, true) };
+  return { source, pending, release, cachedWindowCount: () => windows.size, id, cwd, root, api, adapt, get: (taskId: string, _ownerSession?: string) => query(taskId), cancel: (taskId: string, _ownerSession?: string) => query(taskId, true) };
 }

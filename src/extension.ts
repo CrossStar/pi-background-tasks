@@ -94,6 +94,7 @@ function logSourceGuide(task: BgTask | BgTaskSnapshot): string {
   const digest = sources.find(source => source.kind === 'digest');
   const lines = [
     `Logs for ${clean(task.id)}: default view is ${digest ? 'monitor digest' : task.slurm ? 'monitor output (digest source not yet registered)' : 'primary command output (shell stdout/stderr)'}.`,
+    ...(sources.some(source => source.id === 'tail') ? ['Output truncated; computation continues normally. Source "tail" contains recent output; the default running view includes it.'] : []),
     `Default read: bg_logs ${JSON.stringify({ taskId: task.id })}`,
     'Registered source IDs (source takes an ID, not a path):',
     ...sources.slice(0, 20).map(source => `- ${clean(source.id)}: ${clean(source.path)}; bg_logs ${JSON.stringify({taskId: task.id, source: clean(source.id)})}`),

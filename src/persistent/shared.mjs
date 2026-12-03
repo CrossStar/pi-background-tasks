@@ -200,3 +200,51 @@ export async function replaceLegacyDaemon(directory, originalError) {
         throw fail('daemon did not release its endpoint after SIGTERM');
     } finally { fs.rmdirSync(lock); }
 }
+
+export const TAIL_BYTES = 2 * 1024 * 1024;
+export function capturedOutputLimit(cap) { return cap + Math.min(cap, TAIL_BYTES) + 4096; }
+const readableSize = bytes => bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)}MB` : bytes >= 1024 ? `${(bytes / 1024).toFixed(1)}KB` : `${bytes}B`;
+/** Output volume never stops a process: the head is kept verbatim, later bytes feed a
+ * bounded ring whose snapshot is published to `file` and appended at finish. Failure to
+ * publish the tail is a diagnostic only; it never propagates to the task. */
+export function createOutputCapture(cap, file, write) {
+    const ring = Buffer.alloc(Math.min(cap, TAIL_BYTES));
+    let position = 0, retained = 0, total = 0, head = 0, lastPersist = 0, noticed = false, dirty = false, timer, tailError;
+    function tail() { return retained < ring.length ? ring.subarray(0, retained) : Buffer.concat([ring.subarray(position), ring.subarray(0, position)]); }
+    function persist() {
+        clearTimeout(timer); timer = undefined; dirty = false; lastPersist = Date.now();
+        try {
+            fs.writeFileSync(file + '.tmp', tail(), {mode: 0o600});
+            fs.renameSync(file + '.tmp', file);
+            tailError = undefined;
+        } catch (error) { tailError = String(error?.message ?? error); }
+    }
+    return {
+        get truncated() { return noticed; },
+        get tailError() { return tailError; },
+        get diagnostic() { return noticed ? `output truncated: head ${readableSize(head)}, ${readableSize(Math.max(0, total - head - retained))} omitted, tail ${readableSize(retained)}${tailError ? `; tail file not updated: ${tailError.slice(0, 200)}` : ''}` : undefined; },
+        output(data) {
+            total += data.length;
+            const part = data.subarray(0, Math.max(0, cap - head));
+            if (part.length) { write(part); head += part.length; }
+            let rest = data.subarray(part.length);
+            if (!rest.length) return;
+            if (!noticed) { noticed = true; write(Buffer.from(`\n[background task notice: output exceeded ${readableSize(cap)}; further output omitted from this file; process kept running; live tail: source "tail"]\n`)); }
+            if (rest.length >= ring.length) { rest = rest.subarray(rest.length - ring.length); ring.set(rest); position = 0; retained = ring.length; }
+            else { const first = Math.min(rest.length, ring.length - position); ring.set(rest.subarray(0, first), position); ring.set(rest.subarray(first), 0); position = (position + rest.length) % ring.length; retained = Math.min(ring.length, retained + rest.length); }
+            dirty = true;
+            const wait = 2000 - (Date.now() - lastPersist);
+            if (wait <= 0) persist();
+            // A quiet producer must not leave the published tail stale.
+            else if (!timer) { timer = setTimeout(() => { if (dirty) persist(); }, wait); timer.unref?.(); }
+        },
+        finish() {
+            clearTimeout(timer); timer = undefined;
+            if (!noticed) return;
+            persist();
+            write(Buffer.from(`[background task notice: ${readableSize(Math.max(0, total - head - retained))} omitted]\n`));
+            const bytes = tail(); write(bytes);
+            if (bytes[bytes.length - 1] !== 10) write(Buffer.from('\n'));
+        },
+    };
+}

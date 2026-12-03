@@ -57,7 +57,7 @@ Windows defaults to `cmd.exe` or `ComSpec`, with args `['/d','/s','/c','"<comman
 
 ## Logs and output caps
 
-All child stdout/stderr is written to the output file unless it is recognized control telemetry from a wrapped Pi agent. The runtime enforces `PI_BG_MAX_OUTPUT_BYTES` or the default 20 MiB output cap; exceeding it appends an error notice, kills the task, and finalizes as `failed`.
+All child stdout/stderr is drained unless it is recognized control telemetry from a wrapped Pi agent. `PI_BG_MAX_OUTPUT_BYTES` (default 20 MiB) bounds the verbatim head. Overflow adds one notice and retains a rolling tail of up to 2 MiB (bounded by the head cap), exposed as source `tail`. On exit an omitted-byte notice and the final tail are appended before terminal publication. Output volume never stops computation. Long-running compute should write full logs to its own files and keep executor stdout to stage events.
 
 Model-visible log reads use bounded file reads capped by `MAX_LOG_BYTES` (currently up to 50 KiB). Persistent-task failure diagnostics are included in the log response separately from the supervisor-owned log file. Truncated reads preserve the full output path in the notice.
 
@@ -69,7 +69,7 @@ Telemetry is task-owned. Durable non-agent commands preserve raw output and do n
 
 ## Finalization and completion
 
-A child closing with code `0` becomes `completed` unless killed/timeout/cap state overrides it. Nonzero exit becomes `failed` with `Exited with code ...`. User or shutdown kills become `killed`; timeout and output cap become `failed`.
+A child closing with code `0` becomes `completed` unless killed or timed out. Nonzero exit becomes `failed` with `Exited with code ...`. User or shutdown kills become `killed`; timeout becomes `failed`. Output truncation does not change status.
 
 During finalization, the runtime flushes wrapped-agent output, ends and waits for the output stream to finish/close, writes terminal metadata through the durable metadata path, updates waiters, initiates terminal EventBus publication, sends the completion notification when enabled and not shutting down, persists notification state, then prunes old finished tasks. Actual EventBus emission may wait behind the run-response publication gate and therefore may occur after the completion notification; it still occurs only after stream close and terminal metadata. The registry calls a historically named `closeAndFsyncOutputStream()` helper, but its current implementation ends and observes the stream rather than issuing `fsync` for ordinary `.output`; durable terminal truth refers to the metadata-backed status, not a stronger crash-durability guarantee for every output byte.
 

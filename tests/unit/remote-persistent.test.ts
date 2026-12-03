@@ -36,7 +36,7 @@ test('remote cache resumes interrupted chunks without duplicates and pins method
         return { data: data.toString('base64'), nextOffset: offset + data.length, size: bytes.length, eof: offset + data.length === bytes.length };
       },
     } };
-    const client = captureRemote(provider, cwd, 100000, 'session-A')!;
+    const client = captureRemote(provider, cwd, 40000, 'session-A')!;
     provider.persistent.get = async () => { throw new Error('retargeted'); };
     await assert.rejects(client.get('remote1'), /disconnect/);
     const result = await client.get('remote1');

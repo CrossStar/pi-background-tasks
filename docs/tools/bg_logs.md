@@ -13,7 +13,7 @@ covers_sources: []
 
 <!-- pi-docs:begin name="tool-contract-bg_logs" generator="scripts/docs/generate.mjs" -->
 - Label: **Background Logs**
-- Source: `src/extension.ts:1215`
+- Source: `src/extension.ts:1216`
 - Description: Read bounded output from a background task for deliberate inspection; this is not a waiting primitive. Output is capped at 50.0KB for model safety and points to the full output file when truncated.
 - Root schema: `object`
 
@@ -149,3 +149,7 @@ Tool registration lives in `src/extension.ts`; bounded log reads are owned by [b
 Omitting `source` selects the monitor digest when registered, otherwise shell command stdout/stderr. In task detail, `[` / `]` select sources and `m` merges them. Slurm RUNNING describes allocation state: an allocation held by `sleep infinity` can remain running after evaluation exits. The shell executor's terminal notification remains authoritative for its execution.
 
 Digest presentation is content-neutral: it sanitizes terminal controls and displays the latest carriage-return frame, preserving process names, PIDs, source labels, timestamps, stage names and counters. It does not compute percentages, translate records or infer completion. Raw files remain unchanged. `bg_logs` stays plain text, with registry metadata and the source guide preserved.
+
+## Bounded output capture
+
+Output volume never terminates computation. Shell and agent output retains the verbatim head (20 MiB by default), one overflow notice, and a rolling tail up to 2 MiB bounded by the head cap. Source `tail` exposes recent output and is replaced atomically at most every two seconds while bytes arrive, plus on finish. The running default log view includes a truncation notice and the tail; terminal output appends an omitted-byte count and final tail before terminal publication. Exit status and completion delivery follow the process outcome. Slurm and resource_session digest budgets are unchanged. Long-running compute should write full logs to its own files and keep executor stdout to stage events; capture limits protect disk and context.

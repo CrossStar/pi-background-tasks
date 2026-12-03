@@ -1,3 +1,4 @@
+import { capturedOutputLimit } from '../persistent/shared.mjs';
 import { ensureSafeCacheDir } from './monitor-exclusion.ts';
 import { createHash } from 'node:crypto';
 import { stat, open, rename, writeFile } from 'node:fs/promises';
@@ -47,7 +48,7 @@ export function captureRemote(provider: BackgroundExecutionProvider, localCwd: s
     await ensureSafeCacheDir(localCwd, root);
     const outputFile = join(root, `${record.id}.output`);
     let offset = await stat(outputFile).then(s => s.size, (e: NodeJS.ErrnoException) => { if (e.code === 'ENOENT') return 0; throw e; });
-    const target = Math.min(cap, outputBytes);
+    const target = Math.min(capturedOutputLimit(cap), outputBytes);
     if (offset > target) throw new Error('Remote output shrank');
     const file = await open(outputFile, constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW, 0o600);
     try {

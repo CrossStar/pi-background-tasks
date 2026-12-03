@@ -2,7 +2,7 @@ import { killWindowsTree } from './windows-tree.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { endpoint, server, load, record, atomic, rpc } from './shared.mjs';
+import { endpoint, server, load, record, atomic, rpc, createOutputCapture } from './shared.mjs';
 import { watchSlurm } from './slurm-watch.mjs';
 const id = process.argv[2];
 let input = '';
@@ -31,7 +31,10 @@ function launch() {
     let cancellationDeadline = 0;
     let finishRetry;
     let active = false, finished = false, bytes = 0;
-    const snapshot = () => ({ ...load(id), outputBytes: bytes });
+    const tailSource = {id: 'tail', label: 'output tail', kind: 'file', location: 'local', path: original.outputFile + '.tail'};
+    const capture = original.slurm ? undefined : createOutputCapture(request.outputCapBytes, tailSource.path, data => { fs.writeFileSync(fd, data); bytes += data.length; });
+    const sources = () => capture?.truncated ? [...(original.sources ?? []).filter(s => s.id !== 'tail'), tailSource] : original.sources;
+    const snapshot = () => ({ ...load(id), outputBytes: bytes, sources: sources(), diagnostic: capture?.diagnostic });
     const control = server(async (method, params) => {
         if (params?.capability !== original.capability)
             throw Error('Unauthorized');
@@ -104,8 +107,7 @@ function launch() {
         clearTimeout(deadline);
         clearTimeout(finishRetry);
         try {
-            if (fd !== undefined)
-                fs.fsyncSync(fd);
+            if (fd !== undefined) { capture?.finish(); fs.fsyncSync(fd); }
         }
         catch (failure) {
             outputError = failure;
@@ -118,10 +120,10 @@ function launch() {
             outputError ??= failure;
         }
         const diagnostic = error?.message || outputError?.message || reason || monitorDiagnostic ||
-            (code !== 0 || signal ? `Exited with code ${code ?? 'null'}${signal ? ` (${signal})` : ''}` : undefined);
+            (code !== 0 || signal ? `Exited with code ${code ?? 'null'}${signal ? ` (${signal})` : ''}` : capture?.diagnostic);
         const status = error || outputError ? 'failed' : reason === 'cancelled' ? 'killed' : code === 0 && !reason ? 'completed' : 'failed';
         try {
-            atomic(record(id), { ...original, status, outputBytes: bytes, exitCode: code, signal, diagnostic, finishedAt: Date.now() });
+            atomic(record(id), { ...original, status, sources: sources(), outputBytes: bytes, exitCode: code, signal, diagnostic, finishedAt: Date.now() });
         }
         catch {
             process.exitCode = 1;
@@ -132,6 +134,7 @@ function launch() {
     function output(data) {
         if (finished)
             return;
+        if (capture) { try { capture.output(data); } catch (error) { outputError = error; stop('output-error'); } return; }
         const slice = data.subarray(0, Math.max(0, request.outputCapBytes - bytes));
         try {
             let offset = 0;
@@ -146,8 +149,7 @@ function launch() {
             stop('output-error');
             return;
         }
-        if (slice.length < data.length && !original.slurm)
-            stop('output-cap');
+
     }
     control.on('error', error => finish(null, null, error));
     control.listen(address, () => {

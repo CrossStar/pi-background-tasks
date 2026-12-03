@@ -23,7 +23,7 @@
       "state": "missing"
     },
     {
-      "authored_body_sha256": "sha256:a9de585d0040714967b2bf94bfd959366b9f82612f2658fa851cf8217304d4bc",
+      "authored_body_sha256": "sha256:6a60442cd0419975750aadc3ced4cadf95453f6443ae690607ee8d5cac5f6b30",
       "covers_sources": [
         "src/core/persistent-runtime.ts",
         "src/core/remote-persistent.ts"
@@ -57,7 +57,7 @@
       "state": "stale-authored-prose"
     },
     {
-      "authored_body_sha256": "sha256:68638c1d1d7bcc41fb33b7114cbc40a7b9aeebf3432c2910d3f8ec2f5f6a5e9e",
+      "authored_body_sha256": "sha256:eda97227278d8720451be9356db2b8376c42ff99e1f13d67630096b0647e39ec",
       "covers_sources": [
         "src/core/common.ts",
         "src/core/monitor-exclusion.ts",
@@ -83,7 +83,7 @@
       "state": "stale-authored-prose"
     },
     {
-      "authored_body_sha256": "sha256:fab37a621d2ddccedd5b18c6c072a75e2ad449e80709c4a3713b516956910811",
+      "authored_body_sha256": "sha256:f3dfc4d2e16f09f87a60bb349d8b2cde045779dcb5126a5e2607f143c47b25ce",
       "covers_sources": [
         "extensions/background-tasks.ts",
         "src/core/completion-receipt.ts",
@@ -106,7 +106,7 @@
       "state": "stale-authored-prose"
     },
     {
-      "authored_body_sha256": "sha256:c517c2f5d899682be9f59f7a3255ba2b314f508830ae1726707ee3b541b6b36b",
+      "authored_body_sha256": "sha256:dc3b69d0359f82d07b4d70bd5ee56186b1b38a1b79a7cdebf9fd7ad7052a6529",
       "covers_sources": [
         "src/persistent/client.ts",
         "src/persistent/cron.d.mts",
@@ -792,49 +792,49 @@
         "id": "command:bg",
         "kind": "command",
         "name": "bg",
-        "source": "src/extension.ts:822"
+        "source": "src/extension.ts:823"
       },
       {
         "description": "Forget one persistent remote task monitor by exact ID without stopping the task",
         "id": "command:bg_forget",
         "kind": "command",
         "name": "bg_forget",
-        "source": "src/extension.ts:864"
+        "source": "src/extension.ts:865"
       },
       {
         "description": "Clear finished background task footer notices",
         "id": "command:bg-clear",
         "kind": "command",
         "name": "bg-clear",
-        "source": "src/extension.ts:882"
+        "source": "src/extension.ts:883"
       },
       {
         "description": "Choose footer categories: show|hide|only <comma-separated fields>, or reset",
         "id": "command:bg-display",
         "kind": "command",
         "name": "bg-display",
-        "source": "src/extension.ts:414"
+        "source": "src/extension.ts:415"
       },
       {
         "description": "Enable or disable local scheduler integration: on|off|status",
         "id": "command:bg-scheduler",
         "kind": "command",
         "name": "bg-scheduler",
-        "source": "src/extension.ts:393"
+        "source": "src/extension.ts:394"
       },
       {
         "description": "Open the background task manager UI",
         "id": "command:bg-tasks",
         "kind": "command",
         "name": "bg-tasks",
-        "source": "src/extension.ts:856"
+        "source": "src/extension.ts:857"
       },
       {
         "description": "Show how to update pi-background-tasks to the latest published version",
         "id": "command:bg-update",
         "kind": "command",
         "name": "bg-update",
-        "source": "src/extension.ts:890"
+        "source": "src/extension.ts:891"
       },
       {
         "description": "Show or set Claude cache retention for this session (short, long, default)",
@@ -848,42 +848,42 @@
         "id": "command:jobs",
         "kind": "command",
         "name": "jobs",
-        "source": "src/extension.ts:928"
+        "source": "src/extension.ts:929"
       },
       {
         "description": "Stop a running background task: /kill <id>",
         "id": "command:kill",
         "kind": "command",
         "name": "kill",
-        "source": "src/extension.ts:972"
+        "source": "src/extension.ts:973"
       },
       {
         "description": "Show bounded output from a background task: /logs <id> [maxBytes]",
         "id": "command:logs",
         "kind": "command",
         "name": "logs",
-        "source": "src/extension.ts:941"
+        "source": "src/extension.ts:942"
       },
       {
         "description": "Manage schedules: /schedule <JSON bg_schedule arguments>",
         "id": "command:schedule",
         "kind": "command",
         "name": "schedule",
-        "source": "src/extension.ts:820"
+        "source": "src/extension.ts:821"
       },
       {
         "description": "List durable schedules in this session",
         "id": "command:schedules",
         "kind": "command",
         "name": "schedules",
-        "source": "src/extension.ts:819"
+        "source": "src/extension.ts:820"
       },
       {
         "description": "Open the Claude-like background task manager UI",
         "id": "command:tasks",
         "kind": "command",
         "name": "tasks",
-        "source": "src/extension.ts:848"
+        "source": "src/extension.ts:849"
       }
     ],
     "eventbus": [
@@ -911,7 +911,7 @@
         "id": "renderer:background-task-notification",
         "kind": "renderer",
         "name": "background-task-notification",
-        "source": "src/extension.ts:612"
+        "source": "src/extension.ts:613"
       }
     ],
     "shortcut": [
@@ -920,14 +920,14 @@
         "id": "shortcut:ctrl+alt+c",
         "kind": "shortcut",
         "name": "ctrl+alt+c",
-        "source": "src/extension.ts:920"
+        "source": "src/extension.ts:921"
       },
       {
         "description": "Open focused background task footer dock",
         "id": "shortcut:shift+down",
         "kind": "shortcut",
         "name": "shift+down",
-        "source": "src/extension.ts:913"
+        "source": "src/extension.ts:914"
       }
     ],
     "tool": [
@@ -953,7 +953,7 @@
           ],
           "type": "object"
         },
-        "source": "src/extension.ts:1287"
+        "source": "src/extension.ts:1288"
       },
       {
         "description": "Read bounded output from a background task for deliberate inspection; this is not a waiting primitive. Output is capped at 50.0KB for model safety and points to the full output file when truncated.",
@@ -993,7 +993,7 @@
           "required": [],
           "type": "object"
         },
-        "source": "src/extension.ts:1215"
+        "source": "src/extension.ts:1216"
       },
       {
         "description": "Start a named long-running shell command or attach a read-only Slurm or resource_session task monitor in the background and return immediately with a task ID and output path. By default, completed, failed, or killed terminal state is delivered automatically as <background-task-notification> and starts a follow-up agent turn; do not sleep or poll merely to wait. Output is written to .pi/tasks and model-visible logs are bounded to 50.0KB.",
@@ -1111,7 +1111,7 @@
           "required": [],
           "type": "object"
         },
-        "source": "src/extension.ts:1005"
+        "source": "src/extension.ts:1006"
       },
       {
         "description": "Opt-in evidence-oriented direct Pi spawn. Launches exactly one `pi --mode json` child, records raw Pi events/stderr, hashes prompt/report/output, observes OAuth through ModelRegistry, and emits a strict attestation sidecar only after successful completion.",
@@ -1172,7 +1172,7 @@
           ],
           "type": "object"
         },
-        "source": "src/extension.ts:1119"
+        "source": "src/extension.ts:1120"
       },
       {
         "description": "Manage durable ordinary shell schedules. Five-field cron; UTC default; skip overlap; failure-only notifications without automatic turns. No agents.",
@@ -1220,7 +1220,7 @@
           ],
           "type": "object"
         },
-        "source": "src/extension.ts:809"
+        "source": "src/extension.ts:810"
       },
       {
         "description": "Inspect one background task or list all running/recent background tasks. This is a point-in-time inspection tool, not a waiting primitive.",
@@ -1244,7 +1244,7 @@
           "required": [],
           "type": "object"
         },
-        "source": "src/extension.ts:1184"
+        "source": "src/extension.ts:1185"
       }
     ],
     "workflow": []

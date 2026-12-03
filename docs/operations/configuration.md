@@ -49,7 +49,7 @@ Invalid Windows shell settings fail loudly instead of falling back. `bash` is in
 
 | Setting/surface | Value/behavior |
 |---|---|
-| `PI_BG_MAX_OUTPUT_BYTES` | Optional environment override for task output cap. Default is 20 MiB. Exceeding it fails/kills the task rather than claiming success. |
+| `PI_BG_MAX_OUTPUT_BYTES` | Optional environment override for task output cap. Default is 20 MiB. Exceeding it truncates capture without stopping the task. |
 | `bg_logs.maxBytes` / `/logs <id> [maxBytes]` | Bounded model-visible read. The package cap is 50 KiB. |
 | Full output | Written under `.pi/tasks/<session-id>-<pid>/<task-id>.output`. |
 

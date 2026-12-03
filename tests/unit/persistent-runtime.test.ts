@@ -156,7 +156,7 @@ test('durable supervisors survive daemon restart and deduplicate admission', asy
                 if(descendantRunning())process.kill(descendantPid,'SIGKILL');
             }
         }
-        for (const [id, args, timeout] of [['timeout', ['-e', 'setInterval(()=>{},1000)'], 0.1], ['cap', ['-e', 'setTimeout(()=>console.log("x".repeat(5000)),200)'], 5], ['cancel', ['-e', 'setInterval(()=>{},1000)'], 5]] as const) {
+        for (const [id, args, timeout] of [['timeout', ['-e', 'setInterval(()=>{},1000)'], 0.1], ['cap', ['-e', 'setTimeout(()=>console.log("x".repeat(200000)),200)'], 5], ['cap-failed', ['-e', 'process.stdout.write("x".repeat(200000),()=>process.exit(3))'], 5], ['cancel', ['-e', 'setInterval(()=>{},1000)'], 5]] as const) {
             await client.start({ ...request, id, args: [...args], timeoutSeconds: timeout });
             if (id !== 'cancel') {
                 process.kill(daemon, 'SIGKILL');
@@ -169,8 +169,16 @@ test('durable supervisors survive daemon restart and deduplicate admission', asy
                 await client.cancel(id);
             }
             const r = await wait(id);
-            assert.equal(r.status, id === 'cancel' ? 'killed' : 'failed');
-            assert.ok(fs.statSync(r.outputFile).size <= 1000);
+            assert.equal(r.status, id === 'cancel' ? 'killed' : id === 'cap' ? 'completed' : 'failed');
+            assert.ok(fs.statSync(r.outputFile).size <= 6096);
+            if (id === 'cap-failed') {
+                assert.equal(r.exitCode, 3);
+                assert.match(r.diagnostic ?? '', /Exited with code 3/);
+            }
+            if (id === 'cap') {
+                assert.equal(r.exitCode, 0);
+                assert.match(fs.readFileSync(r.outputFile, 'utf8'), /process kept running/);
+            }
         }
     }
     finally {

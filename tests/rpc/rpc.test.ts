@@ -349,7 +349,7 @@ void describe('rpc', () => {
     });
   });
 
-  void it('fails tasks that exceed the output cap and preserves a bounded log', async () => {
+  void it('completes tasks that exceed the output cap and preserves a bounded log', async () => {
     await withRpc(
       async (rpc) => {
         await rpc.prompt(
@@ -357,16 +357,16 @@ void describe('rpc', () => {
         );
         const started = await rpc.wait(notifyWith(/Started RPC Output Cap/));
         const id = extractTaskId(started);
-        await rpc.wait(event => field(event, 'method') === 'setStatus' && /1 failed/.test(String(field(event, 'statusText'))));
+        await rpc.wait(event => field(event, 'method') === 'setStatus' && /1 done/.test(String(field(event, 'statusText'))));
         await rpc.prompt('/jobs');
         await rpc.wait(
           notifyWith(
-            /failed[\s\S]*RPC Output Cap[\s\S]*Output exceeded cap|failed[\s\S]*Output exceeded cap[\s\S]*RPC Output Cap/,
+            /completed[\s\S]*RPC Output Cap|RPC Output Cap[\s\S]*completed/,
           ),
           15_000,
         );
         await rpc.prompt(`/logs ${id} 200`);
-        await rpc.wait(notifyWith(/background task error:[\s\S]*Output exceeded cap/));
+        await rpc.wait(notifyWith(/output truncated|bytes omitted|process kept running/));
       },
       { PI_BG_MAX_OUTPUT_BYTES: '256' },
     );

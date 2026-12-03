@@ -1,3 +1,4 @@
+import { createOutputCapture } from '../persistent/shared.mjs';
 import { monitorExclusion } from './monitor-exclusion.ts';
 import { dirname } from 'node:path';
 import { captureRemote } from './remote-persistent.ts';
@@ -2094,10 +2095,19 @@ export class BackgroundTaskRegistry {
     tail: boolean,
     sourceId?: string,
   ): Promise<{ text: string; details: BgLogsDetails }> {
+    if (sourceId === undefined && task.status === 'running' && task.sources?.some(source => source.id === 'tail')) {
+      const notice = '[background task notice: output truncated; process kept running; live output tail]\n';
+      const result = await this.getTaskLogs(task, Math.max(1, maxBytes - Buffer.byteLength(notice)), true, 'tail');
+      return {...result, text: Buffer.from(notice + result.text).subarray(0, maxBytes).toString('utf8')};
+    }
     let selected = sourceId === undefined ? task.sources?.find(source => source.kind === 'digest') : task.sources?.find(source => source.id === sourceId);
     if (!selected && task.slurm && task.slurm.kind !== 'resource_session' && sourceId && /^array-\d+-(stdout|stderr)$/.test(sourceId)) selected = {id: sourceId, label: sourceId, kind: 'file', location: 'remote', path: `Slurm ${task.slurm.jobId} ${sourceId}`};
     if (sourceId !== undefined && !selected) throw new Error('Unregistered log source');
     if (selected && selected.kind !== 'digest') {
+      if (!this.durableTasks.has(task) && selected.location === 'local') {
+        const read = await boundedRead(selected.path, maxBytes, tail);
+        return {text: read.content, details: {task: snapshot(task), path: selected.path, bytesRead: read.bytesRead, truncated: read.truncated, tail}};
+      }
       const api = this.taskClients.get(task)?.api ?? this.durableClient;
       const limit = Math.min(49152, Math.max(1, maxBytes));
       try {
@@ -2122,7 +2132,7 @@ export class BackgroundTaskRegistry {
     const direction = tail ? 'tail' : 'head';
     let text = read.content.length > 0 ? read.content : '(no output yet)';
     if (this.durableTasks.has(task) && task.error) {
-      const label = task.error.startsWith('Timed out') ? 'background task timeout' : 'background task error';
+      const label = task.error.startsWith('output truncated:') ? 'background task notice' : task.error.startsWith('Timed out') ? 'background task timeout' : 'background task error';
       text += `\n\n[${label}: ${task.error}]`;
     }
     if (read.truncated) {
@@ -2238,37 +2248,23 @@ export class BackgroundTaskRegistry {
     }
   }
 
-  /** Cap-enforcing sink for all persisted task output; terminates the task once the byte cap is exceeded. */
+  private readonly outputCaptures = new WeakMap<BgTask, ReturnType<typeof createOutputCapture>>();
+
   private writeToStream(task: BgTask, buffer: Buffer): void {
-    if (!task.stream || task.stream.destroyed) return;
-    if (buffer.length === 0) return;
-
-    const nextBytes = task.bytesWritten + buffer.length;
-    if (nextBytes <= this.maxOutputBytes) {
-      task.stream.write(buffer);
-      task.bytesWritten = nextBytes;
-      return;
+    if (!task.stream || task.stream.destroyed || !buffer.length) return;
+    let capture = this.outputCaptures.get(task);
+    if (!capture) {
+      capture = createOutputCapture(this.maxOutputBytes, task.outputAbsPath + '.tail', data => {
+        task.stream?.write(data);
+        task.bytesWritten += data.length;
+      });
+      this.outputCaptures.set(task, capture);
     }
-
-    const remaining = Math.max(0, this.maxOutputBytes - task.bytesWritten);
-    if (remaining > 0) {
-      task.stream.write(buffer.subarray(0, remaining));
-      task.bytesWritten += remaining;
-    }
-
-    if (!task.capExceeded) {
+    capture.output(buffer);
+    if (capture.truncated) {
       task.capExceeded = true;
-      task.error = `Output exceeded cap of ${formatSize(this.maxOutputBytes)}; terminating task`;
-      const notice = `\n\n[background task error: ${task.error}]\n`;
-      task.stream.write(notice);
-      task.bytesWritten += Buffer.byteLength(notice, 'utf8');
-      task.killKind = 'output_cap';
-      try {
-        this.requestKill(task, 'SIGTERM');
-      } catch (error) {
-        task.error = `${task.error}; kill failed: ${error instanceof Error ? error.message : String(error)}`;
-        void this.finalizeTask(task, 'failed', null, undefined, task.error);
-      }
+      task.sources = [...(task.sources ?? []).filter(source => source.id !== 'tail'),
+        {id: 'tail', label: 'output tail', kind: 'file', location: 'local', path: task.outputAbsPath + '.tail'}];
     }
   }
 
@@ -2859,7 +2855,9 @@ export class BackgroundTaskRegistry {
     if (this.getCompletionDeliveryState) this.nextNotificationAttempt = this.now() + 1000;
     const exit =
       task.exitCode === undefined ? '' : `\n  <exit-code>${String(task.exitCode)}</exit-code>`;
-    const error = task.error ? `\n  <error>${escapeXml(task.error)}</error>` : '';
+    const truncation = this.outputCaptures.get(task)?.diagnostic;
+    const error = task.error ? `\n  <${task.error.startsWith('output truncated:') ? 'diagnostic' : 'error'}>${escapeXml(task.error)}</${task.error.startsWith('output truncated:') ? 'diagnostic' : 'error'}>` : '';
+    const outputNotice = truncation ? `\n  <diagnostic>${escapeXml(truncation)}</diagnostic>` : '';
     const taskName = taskDisplayName(task);
     const guidance = 'Terminal state and output metadata are durable. Do not call bg_status to reconfirm; use bg_logs only if output is needed.';
     const content = [
@@ -2869,6 +2867,7 @@ export class BackgroundTaskRegistry {
       `  <status>${task.status}</status>`,
       exit,
       error,
+      outputNotice,
       `  <output-file>${escapeXml(task.outputPath)}</output-file>`,
       `  <summary>${escapeXml(`Background task ${JSON.stringify(taskName)} ${task.status}`)}</summary>`,
       `  <guidance>${escapeXml(guidance)}</guidance>`,
@@ -2951,6 +2950,7 @@ export class BackgroundTaskRegistry {
         await new Promise<void>((resolve) => setTimeout(resolve, 25));
         this.flushAgentStdout(task);
       }
+      this.outputCaptures.get(task)?.finish();
       if (task.stream && !task.stream.destroyed) await closeAndFsyncOutputStream(task.stream);
     } catch (finalizeError) {
       finalStatus = 'failed';

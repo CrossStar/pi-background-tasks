@@ -940,12 +940,15 @@ void describe('BackgroundTaskRegistry', () => {
       });
       const cappedChild = lastSpawn(h).child;
       cappedChild.writeStdout('0123456789abcdef');
+      const live = await h.registry.getTaskLogs(capped, 1024, true);
+      assert.match(live.text, /live output tail/);
+      assert.match(live.text, /cdef/);
       cappedChild.close(1, null);
       cappedChild.close(0, null);
       await waitFor(() => capped.status !== 'running', 'output-cap finalization');
       await waitFor(() => h.notifications.length === 2, 'single output-cap notification');
       assert.equal(capped.status, 'failed');
-      assert.match(capped.error ?? '', /Output exceeded cap/);
+      assert.match(capped.error ?? '', /Exited with code 1/);
       assert.equal(h.notifications.length, 2);
     } finally {
       await cleanup(h.root);

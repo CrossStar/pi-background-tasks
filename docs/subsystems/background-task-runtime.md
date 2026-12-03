@@ -37,6 +37,10 @@ Optional `scheduleId` and `runIndex` are retained from durable records in task s
 
 Only after successful exclusion persistence is the monitored task removed. Per-task membership checks prevent stale polling, log adaptation and pending completion delivery from reviving or notifying a removed task; other tasks continue normally. Cached logs and metadata remain intact. Already-submitted notifications cannot be recalled. This operation never invokes backend cancellation or other remote APIs, creates a remote record, or changes the remote status. Query failures—including ENOENT—remain diagnostics until the user explicitly chooses to forget monitoring.
 
+## Admission recovery
+
+A bridge validation, ensure or capability failure before forwarding start includes `REQUEST_NOT_SENT: not created`. The registry removes that provisional admission. After a forwarded request fails, the registry probes the same ID with bounded delayed get calls (about ten seconds total), attaching a confirmed record normally. An unverified outcome remains `Admission uncertain`; neither transport failure nor a failed probe proves absence. Start is never replayed. Providers without forwarding evidence remain conservative.
+
 ## Starting managed tasks
 
 Managed tasks retain their existing cooperative cancellation and publication lifecycle.
@@ -123,4 +127,4 @@ Primary source ownership for this document is `src/core/common.ts`, `src/core/re
 
 After updating the plugin, every Pi process connected to the remote must `/reload` or exit. Reloaded sessions rebind existing monitors to the current provider runtime without restarting tasks or replaying commands. Route, remote cwd, owner and cache root must match; discovery retries the rebind when SSH becomes ready later. Unreloaded processes cannot be repaired by this code. Replacement clients share the per-task synchronization queue so mirror appends stay serialized. A client from a release without an exposed queue is drained first: its `get` joins any in-flight sync, and the replacement's first sync waits behind it. That drain makes one final request through the old runtime's bridge; if no daemon is running at that moment, that old bridge may still start its own daemon, so stop the old daemon only after the rebind.
 
-Before stopping the old daemon, sample `ps -u "$USER" -o args | grep 'background-tasks-runtime/.*/remote-bridge.mjs'` over about 15 seconds and confirm that only the current runtime hash appears. Once no old-runtime bridges remain active, send one SIGTERM to the old daemon PID. Detached supervisors and tasks continue; the next request starts the current daemon.
+Follow [Upgrading the remote daemon](persistent-runtime.md#upgrading-the-remote-daemon), including reload of inactive clients and immediate daemon identity verification. Never signal a historical PID.

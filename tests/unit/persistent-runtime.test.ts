@@ -104,6 +104,7 @@ test('durable supervisors survive daemon restart and deduplicate admission', asy
         fs.mkdirSync(path.join(root,'tasks','interrupted'));
         fs.mkdirSync(path.join(root,'tasks','corrupt'));
         fs.writeFileSync(path.join(root,'tasks','corrupt','record.json'),'{bad json');
+        await new Promise(resolve=>setTimeout(resolve,1100));
         const restored=await client.list(root);
         assert.ok(restored.some(task=>task.id==='once'&&task.exitCode===7));
         assert.deepEqual(restored.diagnostics.map(item=>item.id).sort(),['corrupt','interrupted']);
@@ -113,6 +114,7 @@ test('durable supervisors survive daemon restart and deduplicate admission', asy
             fs.mkdirSync(dir);
             fs.writeFileSync(path.join(dir,'record.json'),JSON.stringify({...result,id,ownerSession:'B',outputFile:path.join(dir,'output.log')}));
         }
+        await new Promise(resolve=>setTimeout(resolve,1100));
         const scoped = await client.list(root,'A');
         assert.deepEqual(scoped.map(item=>item.id),['once']);
         assert.ok(scoped.diagnostics.every(item=>item.id==='unknown'&&item.message==='unreadable admission'));

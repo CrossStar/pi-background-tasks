@@ -804,21 +804,22 @@ void describe('sdk', () => {
       return originalInterval(callback, delay);
     });
     await session.extensionRunner.emit({ type: 'session_start', reason: 'startup' });
-    notifications.length = 0;
     let now = Date.now();
     t.mock.method(Date, 'now', () => now);
     const run = async () => {
-      now += 6000;
+      now += 31000;
       assert.ok(tick);
       tick();
       await new Promise(resolve => setTimeout(resolve, 150));
     };
-    const errors = () => notifications.filter(item => item.message.startsWith('Scheduled task discovery failed:'));
+    const errors = () => notifications.filter(item => item.message.startsWith('Remote persistent restore failed:'));
     try {
       await run(); await run();
       assert.equal(errors().length, 1);
       failure = false;
-      await run();
+      const retry = session.extensionRunner.getRegisteredCommands().find(command => command.invocationName === 'jobs');
+      assert.ok(retry);
+      await retry.handler('retry', session.extensionRunner.createCommandContext());
       failure = true;
       await run();
       assert.equal(errors().length, 2);
@@ -856,7 +857,7 @@ void describe('sdk', () => {
         await new Promise(resolve => setImmediate(resolve));
       }
       assert.equal(messages.length, 1);
-      assert.deepEqual(messages[0], ['Remote persistent restore failed: bootstrap exit 1: unsafe permissions']);
+      assert.deepEqual(messages[0], ['Remote persistent restore failed: bootstrap exit 1: unsafe permissions. Automatic retry pending; /jobs retry retries now.']);
     } finally {
       console.error = originalError;
       unsubscribe();

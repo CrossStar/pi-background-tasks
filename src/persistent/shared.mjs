@@ -26,7 +26,9 @@ export function privateDir(directory) {
         throw Error('Unsafe service directory');
     fs.chmodSync(directory, 0o700);
 }
+const tokenCache = new Map();
 function token(directory) {
+    if (tokenCache.has(directory)) return tokenCache.get(directory);
     privateDir(directory);
     const target = path.join(directory, 'auth');
     if (!fs.existsSync(target)) {
@@ -43,7 +45,9 @@ function token(directory) {
             fs.unlinkSync(temporary);
         }
     }
-    return fs.readFileSync(target, 'utf8');
+    const value = fs.readFileSync(target, 'utf8');
+    tokenCache.set(directory, value);
+    return value;
 }
 export function endpoint(key, directory = root) {
     const hash = crypto.createHash('sha256').update(directory + token(directory) + key).digest('hex').slice(0, 32);
@@ -78,7 +82,7 @@ function frame(value) {
         throw Error('RPC frame exceeds limit');
     return data;
 }
-export function rpc(address, method, params, directory = root, version = 2) {
+export function rpc(address, method, params, directory = root, version = 2, timeoutMs = 5000) {
     return new Promise((resolve, reject) => {
         let outgoing;
         try {
@@ -90,7 +94,7 @@ export function rpc(address, method, params, directory = root, version = 2) {
         }
         const socket = net.connect(address);
         let text = '';
-        socket.setTimeout(5000, () => socket.destroy(Error('RPC timeout')));
+        socket.setTimeout(timeoutMs, () => socket.destroy(Error('RPC timeout')));
         socket.on('error', reject);
         socket.on('close', () => reject(Error('RPC disconnected')));
         socket.on('connect', () => socket.write(outgoing));

@@ -42,7 +42,9 @@ test('local command survives shutdown and restores same-owner completion deliver
     const acknowledged = new BackgroundTaskRegistry({ ...options, getCompletionDeliveryState: () => 'delivered' });
     try {
       await acknowledged.restoreDurableTasks(ctx);
-      await new Promise(resolve => setTimeout(resolve, 20));
+      const receiptDeadline = Date.now() + 5000;
+      while (!acknowledged.resolveTask(task.id).notified && Date.now() < receiptDeadline)
+        await new Promise(resolve => setTimeout(resolve, 25));
       assert.equal(acknowledged.resolveTask(task.id).notified, true);
       assert.equal(notifications, 1);
     } finally { acknowledged.setShuttingDown(true); acknowledged.detachHost(); }

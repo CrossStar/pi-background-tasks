@@ -289,11 +289,36 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
   let discoveryRoute: string | undefined;
   function resetDiscovery(): void {
     discoveryGeneration++;
+    restoreFailures = 0;
+    restoreAfter = 0;
+    lastRestoreError = undefined;
     lastDiscoveryError = undefined;
     discoveryRoute = undefined;
   }
   function discoveryKey(ctx: ExtensionContext): string | undefined {
     try { return routeKey(ctx); } catch { return undefined; }
+  }
+  let restoreFailures = 0;
+  let restoreAfter = 0;
+  async function restoreRemote(context: ExtensionContext, force = false): Promise<void> {
+    if (!force && Date.now() < restoreAfter) return;
+    const generation = restoreHookGeneration;
+    const route = discoveryKey(context);
+    if (discoveryRoute === undefined) discoveryRoute = route;
+    const valid = () => generation === restoreHookGeneration && currentCtx === context && discoveryKey(context) === route;
+    try {
+      await registry.restoreRemoteTasks(backgroundTaskContext(context));
+      if (valid()) { restoreFailures = 0; restoreAfter = 0; lastRestoreError = undefined; }
+    } catch (error) {
+      if (!valid()) return;
+      restoreAfter = Date.now() + Math.min(30000, 1000 * 2 ** Math.min(++restoreFailures, 5));
+      const message = sanitizeDisplay(error instanceof Error ? error.message : String(error)).replace(/[\r\n]+/gu, ' ').slice(0, 2048);
+      if (message === lastRestoreError) return;
+      lastRestoreError = message;
+      const text = `Remote persistent restore failed: ${message}. Automatic retry pending; /jobs retry retries now.`;
+      if (context.hasUI) context.ui.notify(text, 'error');
+      else console.error(text);
+    }
   }
   const installExecutionHook = () => {
     releaseReadyHook?.();
@@ -301,15 +326,7 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
     releaseReadyHook = pi.events.on(BG_PERSISTENT_READY_CHANNEL, () => {
       const context = currentCtx;
       if (!context) return;
-      void registry.restoreRemoteTasks(backgroundTaskContext(context)).then(() => {
-        if (generation === restoreHookGeneration && currentCtx === context) lastRestoreError = undefined;
-      }).catch(error => {
-        if (generation !== restoreHookGeneration || currentCtx !== context) return;
-        const message = (error instanceof Error ? error.message : String(error)).replace(/[\r\n]+/gu, ' ').slice(0, 2048);
-        if (message === lastRestoreError) return;
-        lastRestoreError = message;
-        console.error(`Remote persistent restore failed: ${message}`);
-      });
+      if (generation === restoreHookGeneration) void restoreRemote(context, true);
     });
     releaseExecutionHook?.();
     releaseExecutionHook = pi.events.on(BG_EXECUTION_HOOK_CHANNEL, (request: unknown) => {
@@ -681,7 +698,7 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
     await registry.restoreTerminalTasks(taskCtx);
     try {
       await registry.restoreDurableTasks(taskCtx);
-      await registry.restoreRemoteTasks(taskCtx);
+      await restoreRemote(ctx, true);
     } catch (error) {
       const message = `Could not restore persistent background tasks: ${error instanceof Error ? error.message : String(error)}`;
       console.error(message);
@@ -715,12 +732,15 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
     statusInterval = setInterval(() => {
       refreshScheduleCount();
       updateUi();
-      if (schedulerEnabled && !discovering && currentCtx && Date.now() - discoveryAt >= 5000) {
+      if ((schedulerEnabled || restoreFailures > 0) && !discovering && currentCtx && Date.now() - discoveryAt >= 5000) {
         discovering = true; discoveryAt = Date.now();
         const owner = currentCtx;
         const key = discoveryKey(owner);
         if (key !== undefined && key !== discoveryRoute) {
           discoveryRoute = key;
+          restoreAfter = 0;
+          restoreFailures = 0;
+          lastRestoreError = undefined;
           lastDiscoveryError = undefined;
           discoveryGeneration++;
         }
@@ -728,7 +748,7 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
         const context = backgroundTaskContext(owner);
         const isCurrent = () => generation === discoveryGeneration && currentCtx === owner
           && discoveryKey(owner) === key;
-        void Promise.all([registry.restoreDurableTasks(context), registry.restoreRemoteTasks(context)])
+        void Promise.all([schedulerEnabled ? registry.restoreDurableTasks(context) : Promise.resolve(), restoreRemote(owner)])
           .then(() => { if (isCurrent()) lastDiscoveryError = undefined; })
           .catch(error => {
             if (!isCurrent()) return;
@@ -927,9 +947,10 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
   });
 
   pi.registerCommand('jobs', {
-    description: 'List running and recent background tasks',
-    handler: (_args, ctx) => {
+    description: 'List running and recent tasks; retry retries remote restoration',
+    handler: async (args, ctx) => {
       currentCtx = ctx;
+      if (args.trim() === 'retry') await restoreRemote(ctx, true);
       ctx.ui.notify(
         formatSnapshotList(registry.allTasks().map((task) => registry.snapshot(task))),
         'info',

@@ -35,4 +35,4 @@ The mutable `sydney-kit:bg-hook:v1` request still receives `available:true`. Set
 
 After updating the plugin, every Pi process connected to the remote must `/reload` or exit. Reloaded sessions rebind existing monitors to the current provider runtime without restarting tasks or replaying commands. Route, remote cwd, owner and cache root must match; discovery retries the rebind when SSH becomes ready later. Unreloaded processes cannot be repaired by this code.
 
-Before stopping the old daemon, sample `ps -u "$USER" -o args | grep 'background-tasks-runtime/.*/remote-bridge.mjs'` over about 15 seconds and confirm that only the current runtime hash appears. Once no old-runtime bridges remain active, send one SIGTERM to the old daemon PID. Detached supervisors and tasks continue; the next request starts the current daemon.
+Follow [Upgrading the remote daemon](subsystems/persistent-runtime.md#upgrading-the-remote-daemon). Bridge sampling alone cannot establish that inactive clients were reloaded. Reconfirm the live daemon identity immediately before signaling; never use a historical PID.

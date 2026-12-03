@@ -9,6 +9,31 @@ import { BackgroundTaskRegistry } from '../../src/core/registry.ts';
 import { captureRemote } from '../../src/core/remote-persistent.ts';
 import type { TaskRecord } from '../../src/persistent/client.ts';
 
+for (const outcome of ['created', 'not-sent', 'unknown'] as const) {
+  test(`remote admission ${outcome} is classified without replay`, async () => {
+    const cwd = await mkdtemp(join(tmpdir(), 'bg-admission-'));
+    let starts = 0;
+    let probes = 0;
+    const record: TaskRecord = {ownerSession:'owner',id:'admission',cwd:'/remote',name:'task',command:'true',status:'running',startedAt:1,outputFile:'/remote/output',outputBytes:0};
+    const provider = {id:'endpoint',cwd:'/remote',spawn() {throw Error('no fallback');},persistent:{
+      async start() { starts++; throw Error(outcome === 'not-sent' ? 'REQUEST_NOT_SENT: not created; ensure failed' : 'RPC timeout'); },
+      async get() { probes++; if (outcome === 'created' && probes > 1) return record; throw Error('Task not found'); },
+      async cancel() { return record; },
+      async list() { return Object.assign([], {diagnostics:[]}); },
+      async logs() { return {data:'',nextOffset:0,size:0,eof:true}; },
+    }};
+    const registry = new BackgroundTaskRegistry({sendCompletionNotification:()=>{},makeTaskId:()=>record.id,resolveExecution:()=>provider});
+    try {
+      const operation = registry.startTask({cwd,sessionId:'owner',modelRegistry:{getAll:()=>[]}},'true');
+      if (outcome === 'created') { assert.equal((await operation).id,record.id); assert.ok(probes>=2); }
+      else await assert.rejects(operation,outcome === 'not-sent' ? /REQUEST_NOT_SENT: not created/ : /Admission uncertain/);
+      assert.equal(starts,1);
+      assert.equal(registry.allTasks().length,outcome === 'not-sent' ? 0 : 1);
+      if (outcome === 'not-sent') assert.equal(probes,0);
+    } finally { registry.setShuttingDown(true); registry.detachHost(); await rm(cwd,{recursive:true,force:true}); }
+  });
+}
+
 test('runtime bundle digest matches immutable asset bytes', () => {
   const first = persistentRuntimeBundle();
   const canonical = JSON.stringify(Object.fromEntries(Object.entries(first.files).sort(([a], [b]) => a.localeCompare(b))));

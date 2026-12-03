@@ -1,11 +1,27 @@
 import { killWindowsTree } from './windows-tree.mjs';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { endpoint, server, load, record, atomic, rpc, createOutputCapture } from './shared.mjs';
 import { watchSlurm } from './slurm-watch.mjs';
 const id = process.argv[2];
+function exitDiagnostic(reason, details = {}) {
+    const value = {pid:process.pid, at:Date.now(), reason:String(reason).slice(0, 4096), ...details};
+    try { atomic(path.join(path.dirname(record(id)), 'supervisor-exit.json'), value); }
+    catch (error) { console.error('Could not persist supervisor exit:', error); }
+    console.error(JSON.stringify(value));
+}
+process.on('uncaughtException', error => { exitDiagnostic(error.stack || error.message); process.exit(1); });
+process.on('unhandledRejection', error => { exitDiagnostic(String(error)); process.exit(1); });
+for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
+    process.on(signal, () => { exitDiagnostic(signal); process.exit(1); });
+}
 let input = '';
+const diagnosticLog = path.join(path.dirname(record(id)), 'supervisor.log');
+setInterval(() => {
+    try { if (fs.statSync(diagnosticLog).size > 1024 * 1024) fs.truncateSync(diagnosticLog, 0); } catch {}
+}, 1000).unref();
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', data => {
     input += data;
@@ -19,7 +35,9 @@ function launch() {
     const original = load(id);
     // Never remove this claim, even after a crash before spawn.
     const claim = fs.openSync(path.join(path.dirname(record(id)), 'launch.claim'), 'wx', 0o600);
-    fs.writeFileSync(claim, JSON.stringify({ capability: original.capability, pid: process.pid }));
+    let birth;
+    try { birth = fs.readFileSync(`/proc/${process.pid}/stat`, 'utf8').split(') ').slice(1).join(') ').split(' ')[19]; } catch {}
+    fs.writeFileSync(claim, JSON.stringify({ capability: original.capability, pid: process.pid, birth, nonce:crypto.randomUUID(), createdAt:Date.now() }));
     fs.fsyncSync(claim);
     fs.closeSync(claim);
     atomic(record(id), original); // flush the claim's parent directory as well
@@ -125,7 +143,8 @@ function launch() {
         try {
             atomic(record(id), { ...original, status, sources: sources(), outputBytes: bytes, exitCode: code, signal, diagnostic, finishedAt: Date.now() });
         }
-        catch {
+        catch (failure) {
+            exitDiagnostic('terminal record write failed: ' + failure.message, {status, outputBytes:bytes, exitCode:code, diagnostic});
             process.exitCode = 1;
         }
         control.close(() => process.exit(process.exitCode || 0));

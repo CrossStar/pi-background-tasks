@@ -1391,13 +1391,31 @@ export class BackgroundTaskRegistry {
         this.applyDurableRecord(task, await remote.adapt(record));
       } catch (error) {
         if (this.tasks.get(task.id) !== task) return task;
-        if (isCapabilityRejection(error)) {
+        if (isCapabilityRejection(error) || String(error).includes('REQUEST_NOT_SENT:')) {
           // Rejected before the start request was forwarded: nothing was admitted.
           this.tasks.delete(task.id); this.durableTasks.delete(task); this.taskClients.delete(task); pendingRemoteAdmissions.delete(task);
           this.onChange();
           throw error;
         }
-        try { this.applyDurableRecord(task, await remote.get(task.id)); }
+        try {
+          let recovered = false;
+          const probeDeadline = Date.now() + 9500;
+          for (const delay of [0, 250, 750, 1500]) {
+            if (delay) await new Promise<void>(resolve => setTimeout(resolve, delay));
+            const budget = Math.min(2000, probeDeadline - Date.now());
+            if (budget <= 0) break;
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            try {
+              const record = await Promise.race([remote.get(task.id), new Promise<never>((_resolve, reject) => {
+                timer = setTimeout(() => reject(new Error('Admission probe timeout')), budget);
+              })]);
+              this.applyDurableRecord(task, record); recovered = true; break;
+            }
+            catch { /* Probe only; admission is never replayed. */ }
+            finally { if (timer) clearTimeout(timer); }
+          }
+          if (!recovered) throw new Error('Admission could not be verified');
+        }
         catch {
           if (this.tasks.get(task.id) !== task) return task;
           task.error = `Admission uncertain for task ${task.id}: ${String(error)}. Inspect this ID; do not retry the command.`;

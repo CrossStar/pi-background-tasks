@@ -885,27 +885,27 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
   pi.registerTool({
     name: 'bg_forget',
     label: 'Background Forget',
-    description: 'Forget local monitoring of one persistent remote task by exact full ID without stopping remote execution. Historical logs are retained.',
-    promptSnippet: 'Forget one persistent remote task monitor without stopping its execution',
+    description: 'Forget one terminal local task or persistent remote monitor by exact full ID without stopping any process. Historical logs are retained.',
+    promptSnippet: 'Forget one terminal local task or persistent remote monitor without stopping any process',
     promptGuidelines: [
       'Use bg_forget when the user requests removal of local monitoring, with the exact full task ID from bg_status.',
       'bg_forget never stops remote execution. Use force only to explicitly remove an unconfirmed admission from memory; it does not bypass ownership or identity checks.',
     ],
     parameters: Type.Object({
-      taskId: Type.String({ minLength: 1, description: 'Exact full persistent remote task ID; prefixes are not accepted.' }),
+      taskId: Type.String({ minLength: 1, description: 'Exact full task ID; prefixes are not accepted.' }),
       force: Type.Optional(Type.Boolean({ description: 'Remove an unconfirmed admission from memory only; later discovery may restore monitoring.' })),
     }),
     async execute(_toolCallId, params, _signal, _update, ctx) {
       const task = await registry.forgetTask(backgroundTaskContext(ctx), params.taskId, { force: params.force ?? false });
       updateUi(ctx);
-      const message = `Forgot local monitoring for ${task.id}. This does not stop the remote task. Historical logs are retained.${task.admissionForgotten ? ' Unconfirmed admission removed from memory only; no durable exclusion was written. Later discovery of a real remote record may restore monitoring.' : ''}`;
+      const message = `Forgot local monitoring for ${task.id}. ${task.execution?.kind === 'external' ? 'This does not stop the remote task.' : 'Terminal local task removed; no process was stopped.'} Historical logs are retained.${task.admissionForgotten ? ' Unconfirmed admission removed from memory only; no durable exclusion was written. Later discovery of a real remote record may restore monitoring.' : ''}`;
       return { content: textContent(message), details: { task, message } };
     },
     renderResult: renderPlainResult,
   });
 
   pi.registerCommand('bg_forget', {
-    description: 'Forget one persistent remote task monitor by exact ID without stopping the task',
+    description: 'Forget one terminal local task or persistent remote monitor by exact ID without stopping any process',
     handler: async (args, ctx) => {
       const [id, flag, ...extra] = args.trim().split(/\s+/);
       if (!id || id === '--force' || (flag !== undefined && flag !== '--force') || extra.length) {
@@ -915,7 +915,7 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
       try {
         const result = await registry.forgetTask(backgroundTaskContext(ctx), id, { force: flag === '--force' });
         updateUi(ctx);
-        ctx.ui.notify(`Forgot local monitoring for ${id}. This does not stop the remote task. Historical logs are retained.${result.admissionForgotten ? ' Unconfirmed admission removed from memory only; no durable exclusion was written. Later discovery of a real remote record may restore monitoring.' : ''}`, 'info');
+        ctx.ui.notify(`Forgot local monitoring for ${id}. ${result.execution?.kind === 'external' ? 'This does not stop the remote task.' : 'Terminal local task removed; no process was stopped.'} Historical logs are retained.${result.admissionForgotten ? ' Unconfirmed admission removed from memory only; no durable exclusion was written. Later discovery of a real remote record may restore monitoring.' : ''}`, 'info');
       } catch (error) {
         ctx.ui.notify(`Could not forget local monitoring: ${error instanceof Error ? error.message : String(error)}`, 'error');
       }

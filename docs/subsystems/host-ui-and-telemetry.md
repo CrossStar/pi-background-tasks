@@ -85,7 +85,7 @@ Detail output semantics:
 
 ## Local monitor removal
 
-The `bg_forget` tool and [`/bg_forget`](../commands/bg-forget.md) command take one exact task ID and delegate to the registry's local-only persistent remote monitor removal. The tool accepts required `taskId` and optional `force`; errors throw instead of relying on UI notifications. Successful removal refreshes the footer and task list and explicitly states that remote execution continues and historical logs are retained. Neither surface falls back to remote cancellation.
+The `bg_forget` tool and [`/bg_forget`](../commands/bg-forget.md) command take one exact task ID and delegate to the registry's removal of terminal local tasks or persistent remote monitors. Running local tasks are rejected even with force; no process is stopped and historical logs remain on disk. Local task success messages explicitly report terminal local removal. The tool accepts required `taskId` and optional `force`; errors throw instead of relying on UI notifications. Successful removal refreshes the footer and task list and explicitly states that remote execution continues and historical logs are retained. Neither surface falls back to remote cancellation.
 
 ## Completion rendering
 

@@ -57,7 +57,7 @@
       "state": "stale-authored-prose"
     },
     {
-      "authored_body_sha256": "sha256:bacf08d0d9cffbf5898f52b170fc48a67a2db708022b49b1c8803da97f33067b",
+      "authored_body_sha256": "sha256:d64cc0806fc853fc09cf0520ba814ad16a3428ba407436cccba8d1e5e074ed95",
       "covers_sources": [
         "src/core/common.ts",
         "src/core/monitor-exclusion.ts",
@@ -83,7 +83,7 @@
       "state": "stale-authored-prose"
     },
     {
-      "authored_body_sha256": "sha256:940ffd766f669d9a847e6c334cd7633a9707db382e344ef7377492bc2768cecf",
+      "authored_body_sha256": "sha256:393742198122e1c9879d40dc9681062a1f229f983bc64e357510e29f56b93ce5",
       "covers_sources": [
         "extensions/background-tasks.ts",
         "src/core/completion-receipt.ts",
@@ -797,7 +797,7 @@
         "source": "src/extension.ts:843"
       },
       {
-        "description": "Forget one persistent remote task monitor by exact ID without stopping the task",
+        "description": "Forget one terminal local task or persistent remote monitor by exact ID without stopping any process",
         "id": "command:bg_forget",
         "kind": "command",
         "name": "bg_forget",
@@ -934,7 +934,7 @@
     ],
     "tool": [
       {
-        "description": "Forget local monitoring of one persistent remote task by exact full ID without stopping remote execution. Historical logs are retained.",
+        "description": "Forget one terminal local task or persistent remote monitor by exact full ID without stopping any process. Historical logs are retained.",
         "id": "tool:bg_forget",
         "kind": "tool",
         "label": "Background Forget",
@@ -943,7 +943,7 @@
           "Use bg_forget when the user requests removal of local monitoring, with the exact full task ID from bg_status.",
           "bg_forget never stops remote execution. Use force only to explicitly remove an unconfirmed admission from memory; it does not bypass ownership or identity checks."
         ],
-        "promptSnippet": "Forget one persistent remote task monitor without stopping its execution",
+        "promptSnippet": "Forget one terminal local task or persistent remote monitor without stopping any process",
         "schema": {
           "properties": {
             "force": {
@@ -951,7 +951,7 @@
               "type": "boolean"
             },
             "taskId": {
-              "description": "Exact full persistent remote task ID; prefixes are not accepted.",
+              "description": "Exact full task ID; prefixes are not accepted.",
               "minLength": 1,
               "type": "string"
             }

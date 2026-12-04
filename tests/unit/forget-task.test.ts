@@ -6,6 +6,31 @@ import { join } from 'node:path';
 import { BackgroundTaskRegistry } from '../../src/core/registry.ts';
 import type { TaskRecord } from '../../src/persistent/client.ts';
 
+for (const status of ['completed', 'failed', 'killed'] as const) test(`forget terminal local ${status} retains files and never cancels`, async () => {
+  const cwd = await mkdtemp(join(tmpdir(), 'forget-local-'));
+  const ctx = { cwd, sessionId: 'local-owner', modelRegistry: { getAll: () => [] } };
+  const registry = new BackgroundTaskRegistry({ sendCompletionNotification() {} });
+  let settle!: () => void;
+  const completion = new Promise<void>(resolve => { settle = resolve; });
+  try {
+    const task = await registry.startManagedTask(ctx, { id: 'local-task', name: 'local', command: 'managed', isAgent: false, notifyOnCompletion: false, triggerOnCompletion: false, completion, cancel() { assert.fail('must not cancel'); } });
+    await assert.rejects(registry.forgetTask(ctx, task.id, { force: true }), /running local task/);
+    await assert.rejects(registry.forgetTask(ctx, 'local'), /Exact/);
+    await assert.rejects(registry.forgetTask({ ...ctx, sessionId: 'foreign' }, task.id), /session mismatch/);
+    settle();
+    await new Promise<void>(resolve => task.waiters.push(resolve));
+    await task.metadataWriteChain;
+    task.status = status;
+    const before = await readFile(task.metadataAbsPath!, 'utf8');
+    const result = await registry.forgetTask(ctx, task.id);
+    assert.equal(result.status, status);
+    assert.equal(registry.allTasks().length, 0);
+    assert.equal(await readFile(task.metadataAbsPath!, 'utf8'), before);
+    await readFile(task.outputAbsPath);
+    await assert.rejects(registry.forgetTask(ctx, task.id), /Exact/);
+  } finally { settle(); registry.detachHost(); await rm(cwd, { recursive: true, force: true }); }
+});
+
 test('forget is local, preserves logs and excludes delayed discovery and fresh registries by identity', async () => {
   const cwd = await mkdtemp(join(tmpdir(), 'forget-'));
   let calls = 0;

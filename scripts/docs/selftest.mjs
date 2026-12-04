@@ -42,6 +42,7 @@ assert.equal(codeFacts.public_surface_ids.length, 25, 'retained public surfaces 
 for (const id of ['tool:bg_schedule', 'command:schedule', 'command:schedules']) assert.ok(codeFacts.public_surface_ids.includes(id), `missing scheduler surface ${id}`);
 assert.ok(codeFacts.public_surface_ids.includes('command:bg_forget'));
 assert.ok(codeFacts.public_surface_ids.includes('tool:bg_forget'));
+assert.match(docsModel.docs.find((doc) => doc.doc_id === 'commands/bg-forget').body, /running local tasks are rejected even with `--force`/i);
 
 assert.ok(codeFacts.public_surface_ids.includes('eventbus:background-task-v1'));
 assert.ok(codeFacts.public_surface_ids.includes('tool:bg_run_pi_attested'));

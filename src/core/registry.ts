@@ -950,10 +950,27 @@ export class BackgroundTaskRegistry {
     client.release?.(task.id);
   }
 
+  private forgottenLocalTasks = new Set<string>();
+
   async forgetTask(ctx: BackgroundTaskContext, exactFullId: string, options: { force?: boolean } = {}): Promise<BgTaskSnapshot & { admissionForgotten?: boolean }> {
     if (!this.matchesSession(ctx)) throw new Error('Background registry session mismatch');
     const task = this.tasks.get(exactFullId);
-    if (!task || task.execution?.kind !== 'external' || task.lifetime !== 'persistent') throw new Error('Exact persistent external task ID required');
+    if (!task) throw new Error('Exact persistent external task ID required, or exact terminal local task ID');
+    if (task.execution?.kind !== 'external') {
+      if (!this.ownerSession || task.ownerSession !== this.ownerSession) throw new Error('Background task owner mismatch');
+      if (task.status === 'running') throw new Error('Cannot forget a running local task; wait for it to finish. Force does not stop processes.');
+      (this.forgottenLocalTasks ??= new Set()).add(JSON.stringify([task.id, task.startTime]));
+      this.durableTasks.delete(task);
+      this.tasks.delete(task.id);
+      this.notificationRetries.delete(task);
+      if (task.terminalPublishRetryHandle) clearTimeout(task.terminalPublishRetryHandle);
+      task.terminalPublishRetryHandle = undefined;
+      this.deliveryReady.delete(task);
+      this.durableRefreshFailures.delete(task);
+      this.onChange();
+      return snapshot(task);
+    }
+    if (task.lifetime !== 'persistent') throw new Error('Exact persistent external task ID required');
     const client = this.taskClients.get(task);
     const owner = this.ownerSession;
     if (!owner || task.ownerSession !== owner || !this.durableTasks.has(task) || !client?.root ||
@@ -1095,7 +1112,7 @@ export class BackgroundTaskRegistry {
       this.logger.error(`Persistent task ${diagnostic.id}: ${diagnostic.message}`);
     }
     for (const record of records) {
-      if (record.ownerSession !== owner || this.tasks.has(record.id)) continue;
+      if (record.ownerSession !== owner || this.tasks.has(record.id) || this.forgottenLocalTasks?.has(JSON.stringify([record.id, record.startedAt]))) continue;
       const task: BgTask = {
         ownerSession: owner,
         id: record.id,

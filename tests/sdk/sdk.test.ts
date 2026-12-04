@@ -1095,8 +1095,20 @@ void describe('sdk', () => {
       assert.equal(metadata['outputFile'], t.outputPath);
       const logs = await exec(session, 'bg_logs', { taskId: t.id, maxBytes: 100 });
       assert.match(resultText(logs), /sdk-ok/);
-      await assert.rejects(() => exec(session, 'bg_forget', { taskId: t.id, force: true }), /Exact persistent external task ID required/);
       await assert.rejects(() => exec(session, 'bg_kill', { taskId: t.id }), /not running/);
+      const forgotten = await exec(session, 'bg_forget', { taskId: t.id, force: true });
+      assert.match(resultText(forgotten), /Terminal local task removed/);
+      await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'reload' });
+      await session.extensionRunner.emit({ type: 'session_start', reason: 'reload' });
+      await assert.rejects(() => exec(session, 'bg_status', { taskId: t.id }), /not found|Unknown|No .*task/i);
+      assert.ok(existsSync(metadataPath));
+      assert.match(await readFile(resolve(cwd, t.outputPath), 'utf8'), /sdk-ok/);
+      const second = await wait(session, taskFromResult(await exec(session, 'bg_run', { command: 'echo slash-ok', isAgent: false, notifyOnCompletion: false, triggerOnCompletion: false })).id);
+      const forgetCommand = session.extensionRunner.getRegisteredCommands().find(cmd => cmd.invocationName === 'bg_forget');
+      assert.ok(forgetCommand);
+      await forgetCommand.handler(second.id, session.extensionRunner.createCommandContext());
+      await assert.rejects(() => exec(session, 'bg_status', { taskId: second.id }), /not found|Unknown|No .*task/i);
+      assert.match(await readFile(resolve(cwd, second.outputPath), 'utf8'), /slash-ok/);
     } finally {
       await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' });
       session.dispose();

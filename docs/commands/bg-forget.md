@@ -9,7 +9,7 @@ covers_sources: []
 ---
 # `/bg_forget`
 
-Forget local monitoring of one persistent remote task without stopping it.
+Forget one terminal local task or persistent remote monitor without stopping any process.
 
 The AI can call the `bg_forget` tool with `{ "taskId": "<exact-full-id>", "force": false }`. `taskId` is required; `force` is optional and defaults to false. The tool shares the command's local-only registry operation and all identity and ownership checks below. It returns a task snapshot and message in details, plus text confirming that remote execution continues and historical logs are retained. Failures throw tool errors without removing monitoring. Successful removal refreshes the footer and task list. The slash command remains available for direct user invocation.
 
@@ -19,9 +19,9 @@ The AI can call the `bg_forget` tool with `{ "taskId": "<exact-full-id>", "force
 /bg_forget <exact-task-id> [--force]
 ```
 
-Use the complete ID shown by `/jobs` or `/tasks`. Prefixes and multiple IDs are not accepted. The task must belong to the current Pi session and have a captured persistent external execution identity. Local tasks and legacy spawn-only remote tasks are not eligible.
+Use the complete ID shown by `/jobs` or `/tasks`. Prefixes and multiple IDs are not accepted. The task must belong to the current Pi session. Local tasks must be terminal (`completed`, `failed`, or `killed`); running local tasks are rejected even with `--force`. Terminal local removal retains logs and metadata and suppresses restoration in the current process registry (including reload). A fresh Pi process may rediscover durable local records. No process is killed. Remote tasks must have a captured persistent external execution identity; legacy spawn-only remote tasks are not eligible.
 
-Forgetting removes the selected task from the local registry, footer and task list, stops its monitoring, and stores a local exclusion record so matching remote discovery cannot restore it. Matching includes the owning session, execution endpoint, remote working directory and task incarnation, not just the visible ID. Historical logs and task metadata remain available on disk.
+For remote monitors, forgetting removes the selected task from the local registry, footer and task list, stops its monitoring, and stores a local exclusion record so matching remote discovery cannot restore it. Matching includes the owning session, execution endpoint, remote working directory and task incarnation, not just the visible ID. Historical logs and task metadata remain available on disk.
 
 **Forgetting monitoring does not stop the remote task.** The command sends no remote request, does not reconnect SSH, and does not modify the remote task record or invent a terminal status. Already-submitted completion notifications cannot be retracted. An in-flight request may finish, but its result cannot revive forgotten monitoring or initiate a new completion notification.
 

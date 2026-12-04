@@ -882,6 +882,28 @@ export default function backgroundTasksExtension(pi: ExtensionAPI): void {
     },
   });
 
+  pi.registerTool({
+    name: 'bg_forget',
+    label: 'Background Forget',
+    description: 'Forget local monitoring of one persistent remote task by exact full ID without stopping remote execution. Historical logs are retained.',
+    promptSnippet: 'Forget one persistent remote task monitor without stopping its execution',
+    promptGuidelines: [
+      'Use bg_forget when the user requests removal of local monitoring, with the exact full task ID from bg_status.',
+      'bg_forget never stops remote execution. Use force only to explicitly remove an unconfirmed admission from memory; it does not bypass ownership or identity checks.',
+    ],
+    parameters: Type.Object({
+      taskId: Type.String({ minLength: 1, description: 'Exact full persistent remote task ID; prefixes are not accepted.' }),
+      force: Type.Optional(Type.Boolean({ description: 'Remove an unconfirmed admission from memory only; later discovery may restore monitoring.' })),
+    }),
+    async execute(_toolCallId, params, _signal, _update, ctx) {
+      const task = await registry.forgetTask(backgroundTaskContext(ctx), params.taskId, { force: params.force ?? false });
+      updateUi(ctx);
+      const message = `Forgot local monitoring for ${task.id}. This does not stop the remote task. Historical logs are retained.${task.admissionForgotten ? ' Unconfirmed admission removed from memory only; no durable exclusion was written. Later discovery of a real remote record may restore monitoring.' : ''}`;
+      return { content: textContent(message), details: { task, message } };
+    },
+    renderResult: renderPlainResult,
+  });
+
   pi.registerCommand('bg_forget', {
     description: 'Forget one persistent remote task monitor by exact ID without stopping the task',
     handler: async (args, ctx) => {

@@ -83,7 +83,7 @@
       "state": "stale-authored-prose"
     },
     {
-      "authored_body_sha256": "sha256:d3045e2bdfe8da6cf9c07d3c3a07f64938552fe3d14c8a9229205471e3e18d5c",
+      "authored_body_sha256": "sha256:940ffd766f669d9a847e6c334cd7633a9707db382e344ef7377492bc2768cecf",
       "covers_sources": [
         "extensions/background-tasks.ts",
         "src/core/completion-receipt.ts",
@@ -264,7 +264,8 @@
       "audience": "user",
       "covers_sources": [],
       "covers_surfaces": [
-        "command:bg_forget"
+        "command:bg_forget",
+        "tool:bg_forget"
       ],
       "mode": "authored",
       "rel": "docs/commands/bg-forget.md",
@@ -778,6 +779,7 @@
     "renderer:background-task-notification",
     "shortcut:ctrl+alt+c",
     "shortcut:shift+down",
+    "tool:bg_forget",
     "tool:bg_kill",
     "tool:bg_logs",
     "tool:bg_run",
@@ -799,14 +801,14 @@
         "id": "command:bg_forget",
         "kind": "command",
         "name": "bg_forget",
-        "source": "src/extension.ts:885"
+        "source": "src/extension.ts:907"
       },
       {
         "description": "Clear finished background task footer notices",
         "id": "command:bg-clear",
         "kind": "command",
         "name": "bg-clear",
-        "source": "src/extension.ts:903"
+        "source": "src/extension.ts:925"
       },
       {
         "description": "Choose footer categories: show|hide|only <comma-separated fields>, or reset",
@@ -834,7 +836,7 @@
         "id": "command:bg-update",
         "kind": "command",
         "name": "bg-update",
-        "source": "src/extension.ts:911"
+        "source": "src/extension.ts:933"
       },
       {
         "description": "Show or set Claude cache retention for this session (short, long, default)",
@@ -848,21 +850,21 @@
         "id": "command:jobs",
         "kind": "command",
         "name": "jobs",
-        "source": "src/extension.ts:949"
+        "source": "src/extension.ts:971"
       },
       {
         "description": "Stop a running background task: /kill <id>",
         "id": "command:kill",
         "kind": "command",
         "name": "kill",
-        "source": "src/extension.ts:994"
+        "source": "src/extension.ts:1016"
       },
       {
         "description": "Show bounded output from a background task: /logs <id> [maxBytes]",
         "id": "command:logs",
         "kind": "command",
         "name": "logs",
-        "source": "src/extension.ts:963"
+        "source": "src/extension.ts:985"
       },
       {
         "description": "Manage schedules: /schedule <JSON bg_schedule arguments>",
@@ -920,17 +922,47 @@
         "id": "shortcut:ctrl+alt+c",
         "kind": "shortcut",
         "name": "ctrl+alt+c",
-        "source": "src/extension.ts:941"
+        "source": "src/extension.ts:963"
       },
       {
         "description": "Open focused background task footer dock",
         "id": "shortcut:shift+down",
         "kind": "shortcut",
         "name": "shift+down",
-        "source": "src/extension.ts:934"
+        "source": "src/extension.ts:956"
       }
     ],
     "tool": [
+      {
+        "description": "Forget local monitoring of one persistent remote task by exact full ID without stopping remote execution. Historical logs are retained.",
+        "id": "tool:bg_forget",
+        "kind": "tool",
+        "label": "Background Forget",
+        "name": "bg_forget",
+        "promptGuidelines": [
+          "Use bg_forget when the user requests removal of local monitoring, with the exact full task ID from bg_status.",
+          "bg_forget never stops remote execution. Use force only to explicitly remove an unconfirmed admission from memory; it does not bypass ownership or identity checks."
+        ],
+        "promptSnippet": "Forget one persistent remote task monitor without stopping its execution",
+        "schema": {
+          "properties": {
+            "force": {
+              "description": "Remove an unconfirmed admission from memory only; later discovery may restore monitoring.",
+              "type": "boolean"
+            },
+            "taskId": {
+              "description": "Exact full persistent remote task ID; prefixes are not accepted.",
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "taskId"
+          ],
+          "type": "object"
+        },
+        "source": "src/extension.ts:885"
+      },
       {
         "description": "Stop a running background task by ID. Fails loudly if the task is unknown or already finished.",
         "id": "tool:bg_kill",
@@ -953,7 +985,7 @@
           ],
           "type": "object"
         },
-        "source": "src/extension.ts:1309"
+        "source": "src/extension.ts:1331"
       },
       {
         "description": "Read bounded output from a background task for deliberate inspection; this is not a waiting primitive. Output is capped at 50.0KB for model safety and points to the full output file when truncated.",
@@ -993,7 +1025,7 @@
           "required": [],
           "type": "object"
         },
-        "source": "src/extension.ts:1237"
+        "source": "src/extension.ts:1259"
       },
       {
         "description": "Start a named long-running shell command or attach a read-only Slurm or resource_session task monitor in the background and return immediately with a task ID and output path. By default, completed, failed, or killed terminal state is delivered automatically as <background-task-notification> and starts a follow-up agent turn; do not sleep or poll merely to wait. Output is written to .pi/tasks and model-visible logs are bounded to 50.0KB.",
@@ -1111,7 +1143,7 @@
           "required": [],
           "type": "object"
         },
-        "source": "src/extension.ts:1027"
+        "source": "src/extension.ts:1049"
       },
       {
         "description": "Opt-in evidence-oriented direct Pi spawn. Launches exactly one `pi --mode json` child, records raw Pi events/stderr, hashes prompt/report/output, observes OAuth through ModelRegistry, and emits a strict attestation sidecar only after successful completion.",
@@ -1172,7 +1204,7 @@
           ],
           "type": "object"
         },
-        "source": "src/extension.ts:1141"
+        "source": "src/extension.ts:1163"
       },
       {
         "description": "Manage durable ordinary shell schedules. Five-field cron; UTC default; skip overlap; failure-only notifications without automatic turns. No agents.",
@@ -1244,7 +1276,7 @@
           "required": [],
           "type": "object"
         },
-        "source": "src/extension.ts:1206"
+        "source": "src/extension.ts:1228"
       }
     ],
     "workflow": []
@@ -1423,6 +1455,9 @@
     ],
     "shortcut:shift+down": [
       "reference/shortcuts-and-dock"
+    ],
+    "tool:bg_forget": [
+      "commands/bg-forget"
     ],
     "tool:bg_kill": [
       "tools/bg_kill"

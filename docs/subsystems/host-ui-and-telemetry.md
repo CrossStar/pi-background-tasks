@@ -16,7 +16,7 @@ This subsystem owns the extension entrypoint, command/tool registration, footer 
 `extensions/background-tasks.ts` re-exports `src/extension.ts`. The extension registers:
 
 - commands: `/bg`, `/tasks`, `/bg-tasks`, `/bg-clear`, `/bg_forget`, `/bg-update`, `/jobs`, `/logs`, `/kill`;
-- tools: `bg_run`, `bg_status`, `bg_logs`, `bg_kill` plus package-owned advanced tools documented elsewhere;
+- tools: `bg_run`, `bg_status`, `bg_logs`, `bg_kill`, `bg_forget` plus package-owned advanced tools documented elsewhere;
 - shortcuts: `shift+down` and `ctrl+alt+c`;
 - renderer: `background-task-notification`.
 
@@ -85,7 +85,7 @@ Detail output semantics:
 
 ## Local monitor removal
 
-[`/bg_forget`](../commands/bg-forget.md) takes one exact task ID and delegates to the registry's local-only persistent remote monitor removal. Successful removal refreshes the footer and task list and explicitly states that remote execution continues and historical logs are retained. Errors are shown without falling back to remote cancellation.
+The `bg_forget` tool and [`/bg_forget`](../commands/bg-forget.md) command take one exact task ID and delegate to the registry's local-only persistent remote monitor removal. The tool accepts required `taskId` and optional `force`; errors throw instead of relying on UI notifications. Successful removal refreshes the footer and task list and explicitly states that remote execution continues and historical logs are retained. Neither surface falls back to remote cancellation.
 
 ## Completion rendering
 

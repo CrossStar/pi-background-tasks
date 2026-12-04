@@ -200,7 +200,7 @@ PTY 测试是否实际执行取决于宿主的交互输入能力；跳过不能�
 | 接口类型 | 数量 |
 | --- | --- |
 | 命令 | 14 |
-| 工具 | 6 |
+| 工具 | 7 |
 | 快捷键 | 2 |
 | 消息渲染器 | 1 |
 | 事件接口 | 1 |
@@ -208,7 +208,7 @@ PTY 测试是否实际执行取决于宿主的交互输入能力；跳过不能�
 
 公开命令：`/bg`, `/bg_forget`, `/bg-clear`, `/bg-display`, `/bg-scheduler`, `/bg-tasks`, `/bg-update`, `/claude-cache`, `/jobs`, `/kill`, `/logs`, `/schedule`, `/schedules`, `/tasks`。
 
-公开工具：`bg_kill`, `bg_logs`, `bg_run`, `bg_run_pi_attested`, `bg_schedule`, `bg_status`。
+公开工具：`bg_forget`, `bg_kill`, `bg_logs`, `bg_run`, `bg_run_pi_attested`, `bg_schedule`, `bg_status`。
 
 完整接口与源码归属见 [docs/INDEX.md](docs/INDEX.md)。
 <!-- pi-docs:end name="readme-public-surfaces" -->

@@ -111,6 +111,7 @@ Generated navigation for every package-local documentation page. This index inte
 | `renderer:background-task-notification` | [concepts/completion-delivery](./concepts/completion-delivery.md) |
 | `shortcut:ctrl+alt+c` | [reference/shortcuts-and-dock](./reference/shortcuts-and-dock.md) |
 | `shortcut:shift+down` | [reference/shortcuts-and-dock](./reference/shortcuts-and-dock.md) |
+| `tool:bg_forget` | [commands/bg-forget](./commands/bg-forget.md) |
 | `tool:bg_kill` | [tools/bg_kill](./tools/bg_kill.md) |
 | `tool:bg_logs` | [tools/bg_logs](./tools/bg_logs.md) |
 | `tool:bg_run` | [tools/bg_run](./tools/bg_run.md) |
@@ -123,26 +124,27 @@ Generated navigation for every package-local documentation page. This index inte
 | Kind | Name | ID | Provenance |
 | --- | --- | --- | --- |
 | command | `bg` | `command:bg` | `src/extension.ts:843` |
-| command | `bg_forget` | `command:bg_forget` | `src/extension.ts:885` |
-| command | `bg-clear` | `command:bg-clear` | `src/extension.ts:903` |
+| command | `bg_forget` | `command:bg_forget` | `src/extension.ts:907` |
+| command | `bg-clear` | `command:bg-clear` | `src/extension.ts:925` |
 | command | `bg-display` | `command:bg-display` | `src/extension.ts:432` |
 | command | `bg-scheduler` | `command:bg-scheduler` | `src/extension.ts:411` |
 | command | `bg-tasks` | `command:bg-tasks` | `src/extension.ts:877` |
-| command | `bg-update` | `command:bg-update` | `src/extension.ts:911` |
+| command | `bg-update` | `command:bg-update` | `src/extension.ts:933` |
 | command | `claude-cache` | `command:claude-cache` | `src/core/anthropic-attribution.ts:1928` |
-| command | `jobs` | `command:jobs` | `src/extension.ts:949` |
-| command | `kill` | `command:kill` | `src/extension.ts:994` |
-| command | `logs` | `command:logs` | `src/extension.ts:963` |
+| command | `jobs` | `command:jobs` | `src/extension.ts:971` |
+| command | `kill` | `command:kill` | `src/extension.ts:1016` |
+| command | `logs` | `command:logs` | `src/extension.ts:985` |
 | command | `schedule` | `command:schedule` | `src/extension.ts:841` |
 | command | `schedules` | `command:schedules` | `src/extension.ts:840` |
 | command | `tasks` | `command:tasks` | `src/extension.ts:869` |
-| tool | `bg_kill` | `tool:bg_kill` | `src/extension.ts:1309` |
-| tool | `bg_logs` | `tool:bg_logs` | `src/extension.ts:1237` |
-| tool | `bg_run` | `tool:bg_run` | `src/extension.ts:1027` |
-| tool | `bg_run_pi_attested` | `tool:bg_run_pi_attested` | `src/extension.ts:1141` |
+| tool | `bg_forget` | `tool:bg_forget` | `src/extension.ts:885` |
+| tool | `bg_kill` | `tool:bg_kill` | `src/extension.ts:1331` |
+| tool | `bg_logs` | `tool:bg_logs` | `src/extension.ts:1259` |
+| tool | `bg_run` | `tool:bg_run` | `src/extension.ts:1049` |
+| tool | `bg_run_pi_attested` | `tool:bg_run_pi_attested` | `src/extension.ts:1163` |
 | tool | `bg_schedule` | `tool:bg_schedule` | `src/extension.ts:830` |
-| tool | `bg_status` | `tool:bg_status` | `src/extension.ts:1206` |
-| shortcut | `ctrl+alt+c` | `shortcut:ctrl+alt+c` | `src/extension.ts:941` |
-| shortcut | `shift+down` | `shortcut:shift+down` | `src/extension.ts:934` |
+| tool | `bg_status` | `tool:bg_status` | `src/extension.ts:1228` |
+| shortcut | `ctrl+alt+c` | `shortcut:ctrl+alt+c` | `src/extension.ts:963` |
+| shortcut | `shift+down` | `shortcut:shift+down` | `src/extension.ts:956` |
 | renderer | `background-task-notification` | `renderer:background-task-notification` | `src/extension.ts:630` |
 | eventbus | `background-task-v1` | `eventbus:background-task-v1` | `src/core/extension-api.ts` |

@@ -740,7 +740,8 @@ void describe('sdk', () => {
     try {
       const command = session.extensionRunner.getRegisteredCommands().find(cmd => cmd.invocationName === 'bg_forget');
       assert.ok(command, '/bg_forget is registered as a command');
-      assert.equal(session.getToolDefinition('bg_forget'), undefined);
+      assert.ok(session.getToolDefinition('bg_forget'));
+      assert.ok(session.getActiveToolNames().includes('bg_forget'));
       const launch = async (name: string) => taskFromResult(await exec(session, 'bg_run', {
         name, command: 'fake-only-command', isAgent: false,
         notifyOnCompletion: false, triggerOnCompletion: false,
@@ -751,15 +752,17 @@ void describe('sdk', () => {
       const before = await ids();
       for (const invalid of ['', forgotten.id.slice(0, -1), `${forgotten.id} ${retained.id}`, 'nonexistent-exact-id']) {
         notifications.length = 0;
+        await assert.rejects(() => exec(session, 'bg_forget', { taskId: invalid }), /Exact persistent external task ID required/);
         await command.handler(invalid, session.extensionRunner.createCommandContext());
         assert.deepEqual(await ids(), before, `Invalid argument must not forget: ${invalid}`);
         assert.ok(notifications.some(item => item.type === 'error' || item.type === 'warning'), 'Invalid arguments produce a diagnostic');
       }
       const savedOutput = await readFile(forgotten.outputPath, 'utf8');
       notifications.length = 0;
-      await command.handler(forgotten.id, session.extensionRunner.createCommandContext());
+      const forgottenResult = await exec(session, 'bg_forget', { taskId: forgotten.id });
+      assert.equal(taskFromResult(forgottenResult).id, forgotten.id);
       assert.deepEqual(await ids(), [retained.id]);
-      const message = notifications.map(item => item.message).join('\n');
+      const message = resultText(forgottenResult);
       assert.match(message, /remote/i);
       assert.match(message, /does not stop|not (?:been )?(?:stopped|cancelled|canceled)|continues|still running/i);
       assert.match(message, /logs?.*(?:retain|kept|preserv)|(?:retain|kept|preserv).*logs?/i);
@@ -771,6 +774,10 @@ void describe('sdk', () => {
       assert.deepEqual(await ids(), [retained.id]);
       assert.equal(await readFile(forgotten.outputPath, 'utf8'), savedOutput);
       assert.equal(cancelCalls, 0);
+      const reloadedCommand = session.extensionRunner.getRegisteredCommands().find(cmd => cmd.invocationName === 'bg_forget');
+      assert.ok(reloadedCommand);
+      await reloadedCommand.handler(retained.id, session.extensionRunner.createCommandContext());
+      assert.deepEqual(await ids(), [], 'Slash command remains usable after tool removal and reload');
     } finally {
       await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' });
       session.dispose();
@@ -1036,7 +1043,7 @@ void describe('sdk', () => {
   void it('registers commands, tools, shortcuts, renderers, and runs with output and metadata files', async () => {
     const { session, cwd } = await harness();
     try {
-      const retainedTools = ['bg_run', 'bg_run_pi_attested', 'bg_schedule', 'bg_status', 'bg_logs', 'bg_kill'];
+      const retainedTools = ['bg_run', 'bg_run_pi_attested', 'bg_schedule', 'bg_status', 'bg_logs', 'bg_kill', 'bg_forget'];
       assert.deepEqual(
         session.getActiveToolNames().filter((name) => name.startsWith('bg_') || name.startsWith('fusion_')).sort(),
         retainedTools.sort(),
@@ -1088,6 +1095,7 @@ void describe('sdk', () => {
       assert.equal(metadata['outputFile'], t.outputPath);
       const logs = await exec(session, 'bg_logs', { taskId: t.id, maxBytes: 100 });
       assert.match(resultText(logs), /sdk-ok/);
+      await assert.rejects(() => exec(session, 'bg_forget', { taskId: t.id, force: true }), /Exact persistent external task ID required/);
       await assert.rejects(() => exec(session, 'bg_kill', { taskId: t.id }), /not running/);
     } finally {
       await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' });

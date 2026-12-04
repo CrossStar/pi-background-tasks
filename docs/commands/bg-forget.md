@@ -4,12 +4,14 @@ audience: user
 mode: authored
 review_policy: contract
 stability: evolving
-covers_surfaces: [command:bg_forget]
+covers_surfaces: [command:bg_forget, tool:bg_forget]
 covers_sources: []
 ---
 # `/bg_forget`
 
 Forget local monitoring of one persistent remote task without stopping it.
+
+The AI can call the `bg_forget` tool with `{ "taskId": "<exact-full-id>", "force": false }`. `taskId` is required; `force` is optional and defaults to false. The tool shares the command's local-only registry operation and all identity and ownership checks below. It returns a task snapshot and message in details, plus text confirming that remote execution continues and historical logs are retained. Failures throw tool errors without removing monitoring. Successful removal refreshes the footer and task list. The slash command remains available for direct user invocation.
 
 ## Usage
 

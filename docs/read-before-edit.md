@@ -75,6 +75,7 @@ Every production file under `src/**` and `extensions/**` has exactly one primary
 - `renderer:background-task-notification`
 - `shortcut:ctrl+alt+c`
 - `shortcut:shift+down`
+- `tool:bg_forget`
 - `tool:bg_kill`
 - `tool:bg_logs`
 - `tool:bg_run`
